@@ -1,0 +1,623 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-sans: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  * {
+    font-family: var(--font-sans);
+    box-sizing: border-box;
+  }
+
+  code, pre, kbd, .font-mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Notion-Inspired Light & Dark Surface Overrides */
+html:not(.dark) .bg-\[\#ecf2f9\] {
+  background-color: #ffffff !important;
+}
+html:not(.dark) .bg-\[\#f5f8fc\],
+html:not(.dark) .bg-\[\#f5f8fc\]\/95,
+html:not(.dark) .bg-\[\#eef4fb\] {
+  background-color: #f7f7f5 !important;
+}
+html:not(.dark) .bg-\[\#fafcff\] {
+  background-color: #ffffff !important;
+}
+html:not(.dark) .border-\[\#cbd8ea\],
+html:not(.dark) .border-\[\#dde7f4\],
+html:not(.dark) .border-\[\#c3d3e8\],
+html:not(.dark) .divide-\[\#e6eef8\] > :not([hidden]) ~ :not([hidden]) {
+  border-color: #e8e7e4 !important;
+}
+html:not(.dark) .text-\[\#132030\],
+html:not(.dark) .text-\[\#1e2d40\] {
+  color: #37352f !important;
+}
+html:not(.dark) .text-\[\#586c85\],
+html:not(.dark) .text-\[\#647892\],
+html:not(.dark) .text-\[\#42556d\] {
+  color: #787774 !important;
+}
+
+/* Notion-Inspired Dark Mode Surfaces (#191919 Main Canvas, #202020 Sidebar & Cards, #2f2f2f Borders) */
+html.dark .dark\:bg-\[\#0c0f16\] {
+  background-color: #191919 !important;
+}
+html.dark .dark\:bg-\[\#111621\],
+html.dark .dark\:bg-\[\#111621\]\/95,
+html.dark .dark\:bg-\[\#0e131d\],
+html.dark .dark\:bg-\[\#151b26\],
+html.dark .dark\:bg-\[\#161c28\] {
+  background-color: #202020 !important;
+}
+html.dark .dark\:bg-\[\#101520\],
+html.dark .dark\:bg-\[\#1c2433\],
+html.dark .dark\:bg-\[\#1a2230\] {
+  background-color: #262626 !important;
+}
+html.dark .dark\:border-\[\#1e2636\],
+html.dark .dark\:border-\[\#232c3d\],
+html.dark .dark\:border-\[\#222b3b\],
+html.dark .dark\:border-\[\#252f42\],
+html.dark .dark\:border-\[\#2a3447\] {
+  border-color: #2f2f2f !important;
+}
+html.dark .dark\:text-\[\#8b9bb4\],
+html.dark .dark\:text-\[\#94a3b8\],
+html.dark .dark\:text-\[\#6c7c96\] {
+  color: #9b9a97 !important;
+}
+
+/* ==================== UNIFIED MATCHING SYSTEM ICON, INDICATOR & STATUS COLOR (REDUCED OPACITY) ==================== */
+:root {
+  /* Softer System UI Blue in Light Mode with Reduced Opacity */
+  --system-icon-color: rgba(37, 99, 235, 0.72);
+  --system-icon-opacity: 0.72;
+  --system-theme-color: rgba(37, 99, 235, 0.72);
+  --system-theme-bg: rgba(37, 99, 235, 0.06);
+  --system-theme-border: rgba(37, 99, 235, 0.18);
+  --system-theme-text: rgba(37, 99, 235, 0.78);
+  --system-indicator-dot: rgba(37, 99, 235, 0.68);
+  --system-indicator-ring: rgba(37, 99, 235, 0.18);
+}
+
+html.dark {
+  /* Luminous Sky Blue in Dark Mode with Reduced Opacity */
+  --system-icon-color: rgba(96, 165, 250, 0.75);
+  --system-icon-opacity: 0.72;
+  --system-theme-color: rgba(96, 165, 250, 0.75);
+  --system-theme-bg: rgba(96, 165, 250, 0.10);
+  --system-theme-border: rgba(96, 165, 250, 0.20);
+  --system-theme-text: rgba(147, 197, 253, 0.80);
+  --system-indicator-dot: rgba(96, 165, 250, 0.70);
+  --system-indicator-ring: rgba(96, 165, 250, 0.20);
+}
+
+/* Unified Icon Color Across Entire Interface in Light Mode and Dark Mode with Reduced Opacity */
+svg.lucide:not([data-preserve-color]):not(.text-white):not(.stroke-white):not([data-icon="white"]) {
+  color: var(--system-icon-color) !important;
+  stroke: var(--system-icon-color) !important;
+  opacity: var(--system-icon-opacity, 0.72) !important;
+  transition: opacity 0.15s ease, color 0.15s ease;
+}
+
+button:hover svg.lucide:not([data-preserve-color]):not(.text-white):not(.stroke-white):not([data-icon="white"]),
+a:hover svg.lucide:not([data-preserve-color]):not(.text-white):not(.stroke-white):not([data-icon="white"]),
+.group:hover svg.lucide:not([data-preserve-color]):not(.text-white):not(.stroke-white):not([data-icon="white"]) {
+  opacity: 0.95 !important;
+}
+
+/* All status badges, tags, pills across the interface uniformly matched */
+.badge-status,
+[data-badge="status"],
+.status-pill {
+  background-color: var(--system-theme-bg) !important;
+  border-color: var(--system-theme-border) !important;
+  color: var(--system-theme-text) !important;
+}
+
+/* Map legacy green/amber/rose status badges to unified theme color */
+.bg-emerald-500\/10,
+.bg-emerald-500\/15,
+.bg-emerald-500\/20,
+.bg-emerald-50,
+.bg-emerald-100,
+.bg-amber-500\/10,
+.bg-amber-500\/15,
+.bg-amber-500\/20,
+.bg-amber-50,
+.bg-amber-100,
+.bg-rose-500\/10,
+.bg-rose-500\/15,
+.bg-rose-500\/20,
+.bg-rose-50,
+.bg-rose-100,
+.bg-red-500\/10,
+.bg-red-500\/15 {
+  background-color: var(--system-theme-bg) !important;
+}
+
+.border-emerald-500\/20,
+.border-emerald-500\/30,
+.border-amber-500\/20,
+.border-amber-500\/30,
+.border-rose-500\/20,
+.border-rose-500\/30,
+.border-red-500\/20 {
+  border-color: var(--system-theme-border) !important;
+}
+
+.text-emerald-700,
+.text-emerald-600,
+.text-emerald-800,
+.text-amber-700,
+.text-amber-600,
+.text-amber-800,
+.text-rose-700,
+.text-rose-600,
+.text-red-700,
+.text-red-600 {
+  color: var(--system-theme-text) !important;
+}
+
+html.dark .dark\:text-emerald-400,
+html.dark .dark\:text-emerald-300,
+html.dark .dark\:text-amber-400,
+html.dark .dark\:text-amber-300,
+html.dark .dark\:text-rose-400,
+html.dark .dark\:text-rose-300,
+html.dark .dark\:text-red-400,
+html.dark .dark\:text-red-300 {
+  color: var(--system-theme-text) !important;
+}
+
+/* All indicator dots, active lights, pulsing beacons */
+.indicator-dot,
+.bg-emerald-500,
+.bg-emerald-400,
+.bg-emerald-600,
+.bg-amber-500,
+.bg-amber-400,
+.bg-rose-500,
+.bg-rose-400,
+.bg-red-500,
+.bg-\[\#10b981\] {
+  background-color: var(--system-indicator-dot) !important;
+}
+
+.ring-emerald-500\/20,
+.ring-emerald-500\/30,
+.ring-amber-500\/20,
+.ring-amber-500\/30,
+.ring-rose-500\/20,
+.ring-red-500\/20 {
+  --tw-ring-color: var(--system-theme-border) !important;
+}
+
+/* Solid Action Buttons with colored backgrounds must have crisp white icons for clear contrast */
+button.text-white svg,
+label.text-white svg,
+.text-white > svg,
+svg[data-icon="white"],
+button.bg-\[\#2563eb\] svg.lucide,
+button.bg-\[\#2383e2\] svg.lucide,
+label.bg-\[\#2563eb\] svg.lucide,
+label.bg-\[\#1d4ed8\] svg.lucide,
+button.bg-blue-600 svg.lucide,
+button.bg-blue-500 svg.lucide,
+button.bg-rose-600 svg.lucide,
+button.bg-rose-700 svg.lucide,
+button.bg-red-600 svg.lucide,
+button.bg-red-700 svg.lucide,
+a.bg-\[\#2563eb\] svg.lucide,
+a.bg-\[\#2383e2\] svg.lucide,
+a.bg-blue-600 svg.lucide,
+a.bg-rose-600 svg.lucide,
+button.bg-\[\#1d4ed8\] svg.lucide,
+button.bg-\[\#1b6ec2\] svg.lucide,
+.bg-\[\#2563eb\] > svg.lucide,
+.bg-\[\#2383e2\] > svg.lucide,
+.bg-blue-600 > svg.lucide,
+.bg-blue-500 > svg.lucide,
+.bg-rose-600 > svg.lucide,
+.bg-rose-700 > svg.lucide,
+.bg-red-600 > svg.lucide,
+[data-icon="white"] svg.lucide,
+svg.lucide[data-icon="white"],
+svg.lucide.text-white,
+svg.lucide.stroke-white,
+svg[data-icon="white"] *,
+button.bg-\[\#2563eb\].text-white svg *,
+button.bg-\[\#1d4ed8\].text-white svg *,
+button.text-white svg * {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
+  opacity: 1 !important;
+}
+
+/* Save as Pending check icon matches button text color (#2563eb in light mode, #60a5fa in dark mode) */
+svg[data-icon="pending-blue"],
+svg[data-icon="pending-blue"] * {
+  color: #2563eb !important;
+  stroke: #2563eb !important;
+  opacity: 1 !important;
+}
+
+html.dark svg[data-icon="pending-blue"],
+html.dark svg[data-icon="pending-blue"] * {
+  color: #60a5fa !important;
+  stroke: #60a5fa !important;
+  opacity: 1 !important;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.custom-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.custom-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-scroll::-webkit-scrollbar-thumb {
+  background: rgba(120, 119, 116, 0.28);
+  border-radius: 9999px;
+}
+
+.custom-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(120, 119, 116, 0.48);
+}
+
+/* ==================== ROCK-SOLID TOGGLE SWITCHES ==================== */
+[role="switch"],
+button[role="switch"] {
+  position: relative !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  flex-shrink: 0 !important;
+  border: 0 !important;
+  border-width: 0 !important;
+  border-style: none !important;
+  outline: none !important;
+  outline-width: 0 !important;
+  padding: 2px !important;
+  box-sizing: border-box !important;
+  border-radius: 9999px !important;
+  cursor: pointer !important;
+  user-select: none !important;
+  -webkit-tap-highlight-color: transparent !important;
+  box-shadow: none !important;
+  transform: none !important;
+  transition: background-color 0.2s ease-in-out !important;
+}
+
+[role="switch"]:hover,
+button[role="switch"]:hover,
+[role="switch"]:active,
+button[role="switch"]:active,
+[role="switch"]:focus,
+button[role="switch"]:focus {
+  outline: none !important;
+  transform: none !important;
+}
+
+/* Base thumb styling - strictly circular, never stretched into an oval */
+[role="switch"] > span,
+button[role="switch"] > span {
+  pointer-events: none !important;
+  display: block !important;
+  border-radius: 9999px !important;
+  background-color: #ffffff !important;
+  flex-shrink: 0 !important;
+  box-sizing: border-box !important;
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.22), 0 1px 2px -1px rgba(0, 0, 0, 0.12) !important;
+  transition: transform 0.22s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
+/* Size: Standard / Medium (44px x 24px track, 20px thumb) */
+[role="switch"].tf-switch-md,
+button[role="switch"].tf-switch-md,
+[role="switch"].w-11,
+button[role="switch"].w-11,
+[role="switch"].h-6,
+button[role="switch"].h-6 {
+  width: 44px !important;
+  height: 24px !important;
+}
+
+[role="switch"].tf-switch-md > span,
+button[role="switch"].tf-switch-md > span,
+[role="switch"].w-11 > span,
+button[role="switch"].w-11 > span,
+[role="switch"].h-6 > span,
+button[role="switch"].h-6 > span {
+  width: 20px !important;
+  height: 20px !important;
+}
+
+[role="switch"].tf-switch-md[aria-checked="true"] > span,
+button[role="switch"].tf-switch-md[aria-checked="true"] > span,
+[role="switch"].w-11[aria-checked="true"] > span,
+button[role="switch"].w-11[aria-checked="true"] > span,
+[role="switch"].h-6[aria-checked="true"] > span,
+button[role="switch"].h-6[aria-checked="true"] > span {
+  transform: translateX(20px) !important;
+}
+
+[role="switch"].tf-switch-md[aria-checked="false"] > span,
+button[role="switch"].tf-switch-md[aria-checked="false"] > span,
+[role="switch"].w-11[aria-checked="false"] > span,
+button[role="switch"].w-11[aria-checked="false"] > span,
+[role="switch"].h-6[aria-checked="false"] > span,
+button[role="switch"].h-6[aria-checked="false"] > span {
+  transform: translateX(0px) !important;
+}
+
+/* Size: Compact / Small (36px x 20px track, 16px thumb) */
+[role="switch"].tf-switch-sm,
+button[role="switch"].tf-switch-sm,
+[role="switch"].w-9,
+button[role="switch"].w-9,
+[role="switch"].h-5,
+button[role="switch"].h-5 {
+  width: 36px !important;
+  height: 20px !important;
+}
+
+[role="switch"].tf-switch-sm > span,
+button[role="switch"].tf-switch-sm > span,
+[role="switch"].w-9 > span,
+button[role="switch"].w-9 > span,
+[role="switch"].h-5 > span,
+button[role="switch"].h-5 > span {
+  width: 16px !important;
+  height: 16px !important;
+}
+
+[role="switch"].tf-switch-sm[aria-checked="true"] > span,
+button[role="switch"].tf-switch-sm[aria-checked="true"] > span,
+[role="switch"].w-9[aria-checked="true"] > span,
+button[role="switch"].w-9[aria-checked="true"] > span,
+[role="switch"].h-5[aria-checked="true"] > span,
+button[role="switch"].h-5[aria-checked="true"] > span {
+  transform: translateX(16px) !important;
+}
+
+[role="switch"].tf-switch-sm[aria-checked="false"] > span,
+button[role="switch"].tf-switch-sm[aria-checked="false"] > span,
+[role="switch"].w-9[aria-checked="false"] > span,
+button[role="switch"].w-9[aria-checked="false"] > span,
+[role="switch"].h-5[aria-checked="false"] > span,
+button[role="switch"].h-5[aria-checked="false"] > span {
+  transform: translateX(0px) !important;
+}
+
+/* Unified system switch colors */
+[role="switch"][aria-checked="true"],
+button[role="switch"][aria-checked="true"] {
+  background-color: #2383e2 !important;
+}
+
+[role="switch"][aria-checked="false"],
+button[role="switch"][aria-checked="false"] {
+  background-color: #cbd8ea !important;
+}
+
+.dark [role="switch"][aria-checked="false"],
+.dark button[role="switch"][aria-checked="false"] {
+  background-color: #2a3447 !important;
+}
+
+/* Bouncy effect for toggle buttons, checkboxes, and interactive tabs */
+.bouncy-toggle,
+button[data-toggle="true"] {
+  transition: transform 0.3s var(--spring-bounce), background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease !important;
+}
+
+.bouncy-toggle:hover,
+button[data-toggle="true"]:hover {
+  transform: scale(1.06);
+}
+
+.bouncy-toggle:active,
+button[data-toggle="true"]:active {
+  transform: scale(0.88) !important;
+}
+
+/* Bouncy pop keyframe animation for icons inside toggles (e.g. Heart, Check, Switch) */
+@keyframes bouncy-pop {
+  0% { transform: scale(0.7); }
+  45% { transform: scale(1.28); }
+  75% { transform: scale(0.92); }
+  100% { transform: scale(1); }
+}
+
+.animate-bouncy-pop {
+  animation: bouncy-pop 0.38s var(--spring-bounce) forwards;
+}
+
+/* Custom Cross-Browser Dropdown Styling for Light & Dark Mode */
+html.dark select,
+html.dark option {
+  color-scheme: dark;
+  background-color: #202020;
+  color: #ebebeb;
+}
+
+html:not(.dark) select,
+html:not(.dark) option {
+  color-scheme: light;
+  background-color: #ffffff;
+  color: #37352f;
+}
+
+/* ==================== PRODUCTION-READY RESPONSIVE & MOBILE-FIRST ARCHITECTURE ==================== */
+
+/* 1. Fluid Typography & Scalable Layout Tokens */
+:root {
+  --fluid-h1: clamp(1.25rem, 2vw + 0.85rem, 1.875rem);
+  --fluid-h2: clamp(1.1rem, 1.5vw + 0.75rem, 1.5rem);
+  --fluid-kpi-val: clamp(1.75rem, 3vw + 0.8rem, 2.75rem);
+  --fluid-body: clamp(0.75rem, 0.4vw + 0.65rem, 0.8125rem);
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+
+/* 2. Responsive Image, Video & Canvas Constraint (Zero Layout Shifts) */
+img, video, canvas, svg {
+  max-width: 100%;
+  height: auto;
+}
+
+/* 3. Touch-Friendly Interactive Targets (Min 44x44px for Thumb Zone Navigation) */
+@media (pointer: coarse), (max-width: 768px) {
+  .touch-target {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* Prevent automatic mobile browser zooming on text inputs */
+  input, select, textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* Safe bottom area padding for fixed bars on modern iPhones / Android gestures */
+.safe-bottom {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0.5rem));
+}
+
+/* Smooth Momentum Touch Scrolling for Data Containers */
+.custom-scroll,
+.overflow-x-auto,
+.overflow-y-auto {
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Subtle scroll indicator shadow for wide horizontal data tables */
+.table-scroll-container {
+  position: relative;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.table-scroll-container::-webkit-scrollbar {
+  height: 5px;
+}
+
+.table-scroll-container::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.table-scroll-container::-webkit-scrollbar-thumb {
+  background: rgba(120, 119, 116, 0.25);
+  border-radius: 9999px;
+}
+
+/* ==================== LOGIN SUCCESS POP-UP & CHECK ANIMATION ==================== */
+@keyframes loginPopupEnter {
+  0% {
+    opacity: 0;
+    transform: scale(0.85) translateY(12px);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.02) translateY(-2px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes checkmarkBounce {
+  0% {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+  50% {
+    transform: scale(1.22);
+  }
+  75% {
+    transform: scale(0.92);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes checkmarkDraw {
+  0% {
+    stroke-dashoffset: 26;
+    stroke-dasharray: 26;
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    stroke-dasharray: 26;
+    opacity: 1;
+  }
+}
+
+.animate-login-popup {
+  animation: loginPopupEnter 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-checkmark-bounce {
+  animation: checkmarkBounce 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+.animate-checkmark-draw {
+  stroke-dasharray: 26;
+  stroke-dashoffset: 26;
+  animation: checkmarkDraw 0.48s 0.15s cubic-bezier(0.65, 0, 0.45, 1) forwards;
+}
+
+/* ==================== REMOVE ALL STROKE OUTLINES ON BUTTONS ==================== */
+button:not([role="switch"]),
+button[type="button"]:not([role="switch"]),
+button[type="submit"]:not([role="switch"]),
+button[type="reset"]:not([role="switch"]),
+.btn:not([role="switch"]) {
+  border: none !important;
+  border-width: 0 !important;
+  border-style: none !important;
+  border-color: transparent !important;
+  outline: none !important;
+  outline-width: 0 !important;
+  outline-style: none !important;
+  -webkit-tap-highlight-color: transparent !important;
+}
+
+button:not([role="switch"]):hover,
+button:not([role="switch"]):active,
+button:not([role="switch"]):focus,
+button:not([role="switch"]):focus-visible,
+button:not([role="switch"]):visited {
+  border: none !important;
+  border-width: 0 !important;
+  outline: none !important;
+  outline-width: 0 !important;
+  box-shadow: none !important;
+}
+
+
+

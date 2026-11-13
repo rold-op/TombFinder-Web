@@ -1,0 +1,35 @@
+- generic [ref=e3]:
+  - generic [ref=e4]:
+    - button "Back" [ref=e25] [cursor=pointer]
+    - generic [ref=e5]: Online
+  - generic [ref=e29]:
+    - generic [ref=e30]:
+      - heading "Create Account" [level=2] [ref=e31]
+      - paragraph [ref=e32]: Register to contribute and bookmark memorial records
+    - generic [ref=e33]:
+      - generic [ref=e34]:
+        - generic [ref=e35]:
+          - generic [ref=e36]: First Name
+          - textbox "e.g. Juan" [ref=e37]
+        - generic [ref=e38]:
+          - generic [ref=e39]: Last Name
+          - textbox "e.g. Dela Cruz" [ref=e40]
+      - generic [ref=e41]:
+        - generic [ref=e42]:
+          - generic [ref=e43]: Username
+          - generic [ref=e44]: Auto-generated
+        - textbox "e.g. juan.delacruz" [ref=e46]
+        - paragraph [ref=e47]: Auto-formatted as firstname.lastname
+      - generic [ref=e48]:
+        - generic [ref=e49]: Password
+        - generic [ref=e50]:
+          - textbox "Letters, numbers & special character" [ref=e51]
+          - button [ref=e52] [cursor=pointer]
+        - generic [ref=e56]:
+          - generic [ref=e57]: Letters
+          - generic [ref=e61]: Numbers
+          - generic [ref=e65]: Special (@$!#)
+      - button "Sign Up" [ref=e69] [cursor=pointer]
+      - button "Skip" [ref=e74] [cursor=pointer]
+      - button "Already registered? Switch to Log In" [ref=e76] [cursor=pointer]
+  - generic [ref=e24]: Philippine Memorial Registry & Geospatial Navigation System • v2.0

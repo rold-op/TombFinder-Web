@@ -1,0 +1,21 @@
+- generic [ref=e3]:
+  - generic [ref=e4]:
+    - button "Back" [ref=e25] [cursor=pointer]
+    - generic [ref=e5]: Online
+  - generic [ref=e29]:
+    - generic [ref=e30]:
+      - heading "Log In" [level=2] [ref=e31]
+      - paragraph [ref=e32]: Sign in with your registered username
+    - generic [ref=e33]:
+      - generic [ref=e34]:
+        - generic [ref=e35]: Username
+        - textbox "e.g. juan.delacruz" [ref=e37]
+      - generic [ref=e38]:
+        - generic [ref=e39]: Password
+        - generic [ref=e40]:
+          - textbox "Enter your password" [ref=e41]
+          - button [ref=e42] [cursor=pointer]
+      - button "Log In" [ref=e46] [cursor=pointer]
+      - button "Skip" [ref=e51] [cursor=pointer]
+      - button "Don't have an account? Sign Up" [ref=e53] [cursor=pointer]
+  - generic [ref=e24]: Philippine Memorial Registry & Geospatial Navigation System • v2.0

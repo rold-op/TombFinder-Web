@@ -1,0 +1,8 @@
+{
+  "name": "TombFinder — Cemetery Geospatial & PaddleOCR Admin System",
+  "description": "Professional cemetery administration dashboard featuring AI-assisted PaddleOCR tombstone text extraction, geospatial plot mapping, deceased registry management, team access control, and local Docker/VS Code project export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

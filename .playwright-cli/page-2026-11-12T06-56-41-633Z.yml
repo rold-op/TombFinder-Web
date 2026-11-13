@@ -1,0 +1,26 @@
+- generic [ref=e54]:
+  - banner [ref=e55]:
+    - generic [ref=e56]:
+      - generic [ref=e57]:
+        - generic [ref=e58]: TombFinder
+        - generic [ref=e59]: Staff
+      - generic [ref=e60]: Online
+    - generic [ref=e63]:
+      - generic [ref=e64]:
+        - generic [ref=e65]:
+          - img "Harold Tanquizon" [ref=e66]
+          - generic [ref=e67]: Harold
+        - button "Log Out" [ref=e68] [cursor=pointer]
+      - button "Settings" [ref=e72] [cursor=pointer]
+  - main [ref=e76]:
+    - generic [ref=e79]:
+      - heading "Their memories live on. Find where they" [level=2] [ref=e81]
+      - generic [ref=e84]:
+        - textbox "Search deceased records by name..." [ref=e88]
+        - button "Search" [ref=e89] [cursor=pointer]
+  - navigation [ref=e92]:
+    - button "Search" [ref=e93] [cursor=pointer]
+    - button "Map" [ref=e98] [cursor=pointer]
+    - button "Upload" [ref=e103] [cursor=pointer]
+    - button "Favorites" [ref=e109] [cursor=pointer]
+    - button "Queue" [ref=e113] [cursor=pointer]

@@ -1,0 +1,19 @@
+- generic [ref=e25]:
+  - banner [ref=e26]:
+    - generic [ref=e27]:
+      - generic [ref=e28]: TombFinder
+      - generic [ref=e30]:
+        - generic "Connected (201ms • Local Server)" [ref=e31]
+        - generic [ref=e32]: Connected (Local Server)
+    - generic [ref=e33]:
+      - button "Sign In" [ref=e34] [cursor=pointer]
+      - button "Settings" [ref=e39] [cursor=pointer]
+  - main [ref=e43]:
+    - generic [ref=e46]:
+      - heading "Their memories live on" [level=2] [ref=e48]
+      - generic [ref=e51]:
+        - textbox "Search deceased records by name..." [ref=e55]
+        - button "Search" [ref=e56] [cursor=pointer]
+  - navigation [ref=e59]:
+    - button "Search" [ref=e60] [cursor=pointer]
+    - button "Favorites" [ref=e65] [cursor=pointer]

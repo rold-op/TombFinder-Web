@@ -1,0 +1,28 @@
+- generic [ref=e3]:
+  - generic [ref=e4]:
+    - img "TombFinder Brand Logo" [ref=e5]
+    - generic [ref=e6]:
+      - heading "Your cemetery workspace." [level=1] [ref=e7]
+      - paragraph [ref=e8]: Create your Super Admin account
+    - generic [ref=e9]:
+      - generic [ref=e10]:
+        - generic [ref=e11]:
+          - generic [ref=e12]: First Name
+          - textbox "e.g. Juan" [ref=e13]
+        - generic [ref=e14]:
+          - generic [ref=e15]: Last Name
+          - textbox "e.g. Dela Cruz" [ref=e16]
+      - generic [ref=e17]:
+        - generic [ref=e18]: Generated Email
+        - textbox "juan.delacruz@tombfinder.com" [ref=e20]
+        - paragraph [ref=e21]: Automatically formatted as firstname.lastname@tombfinder.com and assigned Super Admin privileges.
+      - generic [ref=e22]:
+        - generic [ref=e23]: Password
+        - textbox "Enter your password..." [ref=e24]
+        - generic [ref=e25]:
+          - generic [ref=e26]: • Minimum 8 characters
+          - generic [ref=e27]: • 1 capital letter (A-Z)
+          - generic [ref=e28]: • 1 numeric digit (0-9)
+          - generic [ref=e29]: • 1 special character
+      - button "Sign up as Super Admin" [ref=e30] [cursor=pointer]
+  - generic [ref=e31]: By continuing, you acknowledge that you understand and agree to the Terms & Conditions and Privacy Policy

@@ -1,0 +1,25 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+
+# Local data, builds and artifacts
+data/
+*.apk
+verify-*.png
+mobile-*.png
+*.db
+*.sqlite
+.env.local
+env.json
+
+backend/venv/
+backend/models/
+__pycache__/
+*.pyc
+*.pdiparams
+*.pdmodel

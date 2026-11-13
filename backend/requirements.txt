@@ -1,0 +1,12 @@
+fastapi==0.110.0
+uvicorn==0.28.0
+pydantic==2.6.4
+email-validator==2.1.1
+sqlalchemy==2.0.28
+python-multipart==0.0.9
+paddlepaddle==2.6.2
+paddleocr==2.8.1
+numpy<2.0
+opencv-python-headless==4.9.0.80
+Pillow==10.2.0
+python-dateutil==2.9.0

@@ -1,0 +1,11 @@
+- generic [ref=e3]:
+  - generic [ref=e4]: Offline Mode
+  - generic [ref=e9]:
+    - generic [ref=e13]:
+      - heading "TombFinder" [level=1] [ref=e14]
+      - paragraph [ref=e15]: Philippine Memorial Registry & Geospatial Navigation System
+    - generic [ref=e16]:
+      - button "Sign Up" [ref=e17] [cursor=pointer]
+      - button "Already have an account? Log In" [ref=e21] [cursor=pointer]
+      - button "Skip" [ref=e23] [cursor=pointer]
+  - generic [ref=e24]: Philippine Memorial Registry & Geospatial Navigation System • v2.0
