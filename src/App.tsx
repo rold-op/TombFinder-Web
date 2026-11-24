@@ -7120,27 +7120,27 @@ export default function App() {
 
                 {/* Right: Map from Current Location to Exact Deceased Location */}
                 <div className="lg:col-span-7 flex flex-col gap-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-xs font-semibold text-[#132030] dark:text-white">
-                      <Navigation className="w-4 h-4 text-[#2563eb]" />
-                      <span>Route: Current Location → Deceased Plot</span>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-[#132030] dark:text-white min-w-0">
+                      <Navigation className="w-4 h-4 text-[#2563eb] shrink-0" />
+                      <span className="truncate">Route: Current Location → Deceased Plot</span>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 shrink-0">
                       <button
                         type="button"
                         onClick={() => resolveCurrentLocationForRecord(detailRecord)}
                         disabled={detailLocating}
-                        className="px-2.5 py-1 rounded-lg bg-[#f5f8fc] dark:bg-[#101520] border border-[#cbd8ea] dark:border-[#2a3447] text-[11px] font-medium text-[#132030] dark:text-white flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                        className="px-2.5 py-1 rounded-lg bg-[#f5f8fc] dark:bg-[#101520] border border-[#cbd8ea] dark:border-[#2a3447] text-[11px] font-medium text-[#132030] dark:text-white inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer disabled:opacity-60"
                       >
-                        <RefreshCw className={`w-3 h-3 text-[#2563eb] ${detailLocating ? 'animate-spin' : ''}`} />
+                        <RefreshCw className={`w-3 h-3 text-[#2563eb] shrink-0 ${detailLocating ? 'animate-spin' : ''}`} />
                         <span>{detailLocating ? 'Locating...' : 'Refresh My GPS'}</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => setDetailSatellite(s => !s)}
-                        className="px-2.5 py-1 rounded-lg bg-[#f5f8fc] dark:bg-[#101520] border border-[#cbd8ea] dark:border-[#2a3447] text-[11px] font-medium text-[#132030] dark:text-white flex items-center gap-1.5 cursor-pointer"
+                        className="min-w-[92px] px-2.5 py-1 rounded-lg bg-[#f5f8fc] dark:bg-[#101520] border border-[#cbd8ea] dark:border-[#2a3447] text-[11px] font-medium text-[#132030] dark:text-white inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
                       >
-                        <Layers className="w-3 h-3 text-[#2563eb]" />
+                        <Layers className="w-3 h-3 text-[#2563eb] shrink-0" />
                         <span>{detailSatellite ? '2D Street' : 'Satellite'}</span>
                       </button>
                     </div>
