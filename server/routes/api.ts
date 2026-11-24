@@ -22,6 +22,8 @@ import {
   TOMBSTONE_UPLOADS_DIR
 } from '../imageManager.js';
 
+import { runBackup, listBackups } from '../backup.js';
+
 export const apiRouter = express.Router();
 
 // ==================== 1. USERS & TEAM ACCESS (CRUD + AVATAR UPLOAD) ====================
@@ -1376,6 +1378,21 @@ apiRouter.get('/api/system/status', sendSystemStatus);
 apiRouter.get('/api/records', (_req, res) => res.json(loadDb().deceased_records));
 apiRouter.get('/api/plots', (_req, res) => res.json(loadDb().cemetery_plots));
 apiRouter.get('/api/cemetery-plots', (_req, res) => res.json(loadDb().cemetery_plots));
+
+// ==================== BACKUPS (restricted to the server PC itself) ====================
+const localOnly: express.RequestHandler = (req, res, next) => {
+  const ip = req.socket.remoteAddress || '';
+  if (ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1') return next();
+  res.status(403).json({ error: 'Backups can only be managed from the server computer.' });
+};
+apiRouter.get('/backups', localOnly, (_req, res) => res.json({ backups: listBackups() }));
+apiRouter.post('/backups/run', localOnly, (_req, res) => {
+  try {
+    res.json({ success: true, backup: runBackup('manual') });
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || 'Backup failed.' });
+  }
+});
 
 // ==================== 5. REPORTS & ANALYTICS GENERATOR ====================
 apiRouter.get('/reports/summary', (_req, res) => {

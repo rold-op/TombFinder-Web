@@ -8,6 +8,7 @@ import { apiRouter } from './server/routes/api.js';
 import { tilesRouter } from './server/mapTiles.js';
 import { warmUpLocalOcr, stopLocalOcr } from './server/localOcr.js';
 import { initDb, loadDb, saveDb } from './server/database.js';
+import { startBackupScheduler } from './server/backup.js';
 
 dotenv.config({ path: ['.env.local', '.env'], quiet: true });
 
@@ -47,6 +48,7 @@ async function startServer() {
   } catch (err) {
     console.warn('[TombFinder] Username cleanup skipped:', err);
   }
+  startBackupScheduler();
   if (process.env.DISABLE_LOCAL_OCR !== 'true') warmUpLocalOcr();
 
   // Mount separated backend REST APIs

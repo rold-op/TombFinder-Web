@@ -8,6 +8,8 @@
     "start": "node node_modules/tsx/dist/cli.mjs server.ts",
     "build": "node node_modules/vite/bin/vite.js build",
     "preview": "node node_modules/vite/bin/vite.js preview",
+    "backup": "node node_modules/tsx/dist/cli.mjs scripts/run-backup.ts",
+    "restore": "node node_modules/tsx/dist/cli.mjs scripts/restore-backup.ts",
     "download-tiles": "node scripts/download-map-tiles.mjs",
     "setup-ocr": "node scripts/run-python.mjs backend/setup_ocr_models.py",
     "clean": "rm -rf dist server.js",
