@@ -6809,17 +6809,19 @@ export default function App() {
                 Or choose a Studio Portrait Preset:
               </div>
               <div className="grid grid-cols-4 gap-3">
-                {Object.entries(avatarPresets).map(([key, uri]) => (
+                {Object.entries(avatarPresets)
+                  .filter(([key]) => key !== 'default')
+                  .map(([key, uri], idx) => (
                   <button
                     key={key}
                     type="button"
                     onClick={() => setAvatarDraftUrl(uri)}
-                    className={`p-1.5 rounded-xl flex flex-col items-center gap-1 transition-all ${
-                      avatarDraftUrl === uri ? 'bg-[#2563eb]/15 shadow-xs scale-105' : 'opacity-75 hover:opacity-100 hover:bg-black/5 dark:hover:bg-white/5'
+                    className={`p-1.5 rounded-xl flex flex-col items-center gap-1 transition-all cursor-pointer ${
+                      avatarDraftUrl === uri ? 'bg-[#2563eb]/15 shadow-xs scale-105' : 'opacity-80 hover:opacity-100 hover:bg-black/5 dark:hover:bg-white/5'
                     }`}
                   >
-                    <img src={uri} alt={key} className="w-12 h-12 rounded-full object-cover" />
-                    <span className="text-[10px] capitalize">{key}</span>
+                    <img src={uri} alt={`Profile ${idx + 1}`} className="w-12 h-12 rounded-full object-cover" />
+                    <span className="text-[10px]">Avatar {idx + 1}</span>
                   </button>
                 ))}
               </div>

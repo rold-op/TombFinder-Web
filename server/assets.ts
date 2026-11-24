@@ -15,95 +15,14 @@ export const DEFAULT_USER_AVATAR = svgToDataUri(`
 
 export const AVATAR_PRESETS: Record<string, string> = {
   default: DEFAULT_USER_AVATAR,
-  monu: svgToDataUri(`
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
-      <defs>
-        <linearGradient id="bg1" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="#1e3a8a"/>
-          <stop offset="100%" stop-color="#0f172a"/>
-        </linearGradient>
-        <linearGradient id="suit1" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#2563eb"/>
-          <stop offset="100%" stop-color="#1d4ed8"/>
-        </linearGradient>
-      </defs>
-      <rect width="240" height="240" rx="120" fill="url(#bg1)"/>
-      <circle cx="120" cy="120" r="108" fill="none" stroke="#60a5fa" stroke-opacity="0.25" stroke-width="2"/>
-      <!-- Shoulders -->
-      <path d="M40 240 C45 178, 195 178, 200 240 Z" fill="url(#suit1)"/>
-      <path d="M98 182 L120 218 L142 182 Z" fill="#e2e8f0"/>
-      <!-- Neck -->
-      <rect x="104" y="142" width="32" height="32" rx="12" fill="#f1c29d"/>
-      <!-- Head -->
-      <ellipse cx="120" cy="108" rx="42" ry="48" fill="#f6cba8"/>
-      <!-- Hair -->
-      <path d="M76 102 C74 62, 102 48, 124 50 C152 50, 166 68, 162 102 C156 80, 140 72, 118 72 C96 72, 84 82, 76 102 Z" fill="#0f172a"/>
-      <!-- Eyes & Glasses -->
-      <rect x="92" y="96" width="22" height="15" rx="4" fill="none" stroke="#1e293b" stroke-width="2.5"/>
-      <rect x="126" y="96" width="22" height="15" rx="4" fill="none" stroke="#1e293b" stroke-width="2.5"/>
-      <line x1="114" y1="102" x2="126" y2="102" stroke="#1e293b" stroke-width="2.5"/>
-      <circle cx="103" cy="103" r="3" fill="#0f172a"/>
-      <circle cx="137" cy="103" r="3" fill="#0f172a"/>
-      <!-- Smile -->
-      <path d="M107 130 Q120 139 133 130" fill="none" stroke="#9a5b42" stroke-width="3" stroke-linecap="round"/>
-    </svg>
-  `),
-  sarah: svgToDataUri(`
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
-      <defs>
-        <linearGradient id="bg2" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="#0284c7"/>
-          <stop offset="100%" stop-color="#1e293b"/>
-        </linearGradient>
-      </defs>
-      <rect width="240" height="240" rx="120" fill="url(#bg2)"/>
-      <path d="M72 95 C65 150, 72 195, 85 215 L155 215 C168 195, 175 150, 168 95 Z" fill="#451a03"/>
-      <path d="M44 240 C50 182, 190 182, 196 240 Z" fill="#0f172a"/>
-      <path d="M95 184 L120 220 L145 184 Z" fill="#f8fafc"/>
-      <rect x="106" y="144" width="28" height="32" rx="10" fill="#f5ccb0"/>
-      <ellipse cx="120" cy="108" rx="40" ry="46" fill="#fad6be"/>
-      <path d="M76 112 C74 60, 108 50, 126 52 C154 54, 168 74, 164 114 C152 84, 134 74, 110 78 C92 80, 82 94, 76 112 Z" fill="#5c2409"/>
-      <circle cx="104" cy="106" r="3.2" fill="#1e293b"/>
-      <circle cx="136" cy="106" r="3.2" fill="#1e293b"/>
-      <path d="M108 131 Q120 140 132 131" fill="none" stroke="#be5a4b" stroke-width="3" stroke-linecap="round"/>
-    </svg>
-  `),
-  carlos: svgToDataUri(`
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
-      <defs>
-        <linearGradient id="bg3" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="#0f766e"/>
-          <stop offset="100%" stop-color="#0f172a"/>
-        </linearGradient>
-      </defs>
-      <rect width="240" height="240" rx="120" fill="url(#bg3)"/>
-      <path d="M42 240 C48 180, 192 180, 198 240 Z" fill="#047857"/>
-      <rect x="104" y="144" width="32" height="32" rx="12" fill="#d99b72"/>
-      <ellipse cx="120" cy="108" rx="42" ry="47" fill="#e3a87e"/>
-      <path d="M78 98 C78 60, 102 50, 120 50 C142 50, 162 62, 162 98 C152 76, 136 70, 120 70 C102 70, 88 76, 78 98 Z" fill="#1c1917"/>
-      <circle cx="104" cy="105" r="3.2" fill="#1c1917"/>
-      <circle cx="136" cy="105" r="3.2" fill="#1c1917"/>
-      <path d="M105 129 Q120 137 135 129" fill="none" stroke="#572d18" stroke-width="3" stroke-linecap="round"/>
-    </svg>
-  `),
-  elena: svgToDataUri(`
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
-      <defs>
-        <linearGradient id="bg4" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="#4338ca"/>
-          <stop offset="100%" stop-color="#1e1b4b"/>
-        </linearGradient>
-      </defs>
-      <rect width="240" height="240" rx="120" fill="url(#bg4)"/>
-      <path d="M44 240 C50 182, 190 182, 196 240 Z" fill="#312e81"/>
-      <rect x="106" y="144" width="28" height="32" rx="10" fill="#f3c6a8"/>
-      <ellipse cx="120" cy="108" rx="40" ry="46" fill="#f8d2b8"/>
-      <path d="M76 108 C74 58, 106 48, 124 50 C152 52, 166 72, 164 108 C152 80, 134 72, 112 74 C92 76, 82 90, 76 108 Z" fill="#334155"/>
-      <circle cx="104" cy="106" r="3.2" fill="#0f172a"/>
-      <circle cx="136" cy="106" r="3.2" fill="#0f172a"/>
-      <path d="M108 131 Q120 139 132 131" fill="none" stroke="#9f483e" stroke-width="3" stroke-linecap="round"/>
-    </svg>
-  `)
+  portrait1: '/avatars/avatar-1.png',
+  portrait2: '/avatars/avatar-2.png',
+  portrait3: '/avatars/avatar-3.png',
+  portrait4: '/avatars/avatar-4.png',
+  portrait5: '/avatars/avatar-5.png',
+  portrait6: '/avatars/avatar-6.png',
+  portrait7: '/avatars/avatar-7.png',
+  portrait8: '/avatars/avatar-8.png'
 };
 
 export const TOMBSTONE_PHOTOS: Record<string, string> = {
