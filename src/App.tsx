@@ -42,8 +42,10 @@ import {
   Globe,
   Smartphone,
   ShieldCheck,
-  TrendingUp
+  TrendingUp,
+  FileText
 } from 'lucide-react';
+import { LegalDocumentContent, LegalModal, type LegalDocType } from './LegalDocuments';
 import type {
   UserAccount,
   DeceasedRecord,
@@ -61,7 +63,7 @@ import { broadcastActivityMutation, subscribeToActivitySync } from './utils/syst
 type NavTab = 'dashboard' | 'ocr' | 'records' | 'map' | 'team' | 'reports' | 'settings';
 type ThemePreference = 'light' | 'dark' | 'system';
 
-const BRAND_LOGO_URL = '/assets/aistudio/logo_71a597d5.svg';
+const BRAND_LOGO_URL = '/app-logo.png';
 
 function formatDistance(meters: number): string {
   if (meters < 1000) return `${meters} m`;
@@ -324,7 +326,8 @@ export default function App() {
     }
   };
   const [settingsModalOpen, setSettingsModalOpen] = useState<boolean>(false);
-  const [settingsModalTab, setSettingsModalTab] = useState<'preferences' | 'account' | 'notifications' | 'workspace'>('preferences');
+  const [settingsModalTab, setSettingsModalTab] = useState<'preferences' | 'account' | 'notifications' | 'workspace' | 'terms' | 'privacy'>('preferences');
+  const [legalModalDoc, setLegalModalDoc] = useState<LegalDocType | null>(null);
   const [showDeceasedDirectory, setShowDeceasedDirectory] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem('tf_show_deceased_dir');
@@ -1274,7 +1277,7 @@ export default function App() {
           )
         );
         await fetchAllData();
-        broadcastActivityMutation('OCR_MUTATED', 'update', ocrForm.id, 'Saved pending record');
+        broadcastActivityMutation('OCR_MUTATED', 'update', activeOcrTask.id, 'Saved pending record');
         showNotice(`Saved pending record for "${ocrForm.full_name || 'Pending'}" to database.`, 'success');
       } else {
         showNotice('Failed to save pending details.', 'error');
@@ -1962,7 +1965,7 @@ export default function App() {
         });
         if (res.ok) {
           await fetchAllData();
-          broadcastActivityMutation('RECORD_MUTATED', 'delete', id, `Removed record "${name}" from registry`);
+          broadcastActivityMutation('USER_MUTATED', 'delete', user.id, `Deleted staff account "${user.name}"`);
           pushSystemNotification(
             'system_change',
             'Changes in System',
@@ -2158,7 +2161,7 @@ export default function App() {
     });
     if (res.ok) {
       await fetchAllData();
-      broadcastActivityMutation('PLOT_MUTATED', 'update', selectedPlotObj.id, `Updated marker coordinates & status for plot ${plotForm.plot_number}`);
+      broadcastActivityMutation('PLOT_MUTATED', 'update', selectedPlotObj.id, `Updated marker coordinates & status for plot ${selectedPlotObj.id}`);
       setPlotEditModalOpen(false);
       pushSystemNotification(
         'data_link',
@@ -2352,6 +2355,10 @@ export default function App() {
                     })
                   });
                   if (res.ok) {
+                    const created = await res.json().catch(() => ({}));
+                    if (created?.token) {
+                      localStorage.setItem('tf_auth_token', created.token);
+                    }
                     await fetchAllData();
                     setLoginEmail(autoEmail);
                     setSignUpFirstName('');
@@ -2483,40 +2490,46 @@ export default function App() {
                 e.preventDefault();
                 if (loginSuccessPopup?.show) return;
                 const trimmedEmail = loginEmail.trim().toLowerCase();
-                if (!trimmedEmail) return;
-                const matchedUser = users.find(u => u.email.toLowerCase() === trimmedEmail);
-                if (!matchedUser) {
-                  showNotice('No account found with that email. Please sign up first.', 'error');
+                if (!trimmedEmail || !loginPassword) {
+                  showNotice('Please enter your email and password.', 'error');
                   return;
                 }
-                if (matchedUser.status === 'Suspended') {
-                  showNotice('This account has been suspended. Please contact your Super Admin.', 'error');
-                  return;
+                try {
+                  const res = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      email: trimmedEmail,
+                      password: loginPassword,
+                      platform: 'web'
+                    })
+                  });
+                  const data = await res.json().catch(() => ({}));
+                  if (!res.ok || !data.success) {
+                    showNotice(data.error || 'Invalid email or password.', 'error');
+                    return;
+                  }
+                  if (data.token) {
+                    localStorage.setItem('tf_auth_token', data.token);
+                  }
+                  await fetchAllData();
+                  setLoginPassword('');
+                  setLoginSuccessPopup({ show: true, userName: data.user?.name || trimmedEmail });
+                  if (loginTimerRef.current) clearTimeout(loginTimerRef.current);
+                  loginTimerRef.current = setTimeout(() => {
+                    setActiveTab('dashboard');
+                    setIsLoggedIn(true);
+                    setLoginSuccessPopup(null);
+                    pushSystemNotification(
+                      'login',
+                      'User Login Activity',
+                      `${data.user?.name || trimmedEmail} (${data.user?.role || 'Admin'}) logged in to the system.`,
+                      'success'
+                    );
+                  }, 1000);
+                } catch {
+                  showNotice('Unable to reach TombFinder server. Please check your connection.', 'error');
                 }
-                if (matchedUser.role !== 'Super Admin' && matchedUser.can_access_web === false) {
-                  showNotice('Access Denied: Web system access is disabled for this account. Please contact your Super Admin.', 'error');
-                  return;
-                }
-                if (matchedUser.password && matchedUser.password !== loginPassword) {
-                  showNotice('Incorrect password. Please try again.', 'error');
-                  return;
-                }
-                await fetch(`/api/users/${matchedUser.id}/activate`, { method: 'POST' });
-                await fetchAllData();
-                setLoginPassword('');
-                setLoginSuccessPopup({ show: true, userName: matchedUser.name });
-                if (loginTimerRef.current) clearTimeout(loginTimerRef.current);
-                loginTimerRef.current = setTimeout(() => {
-                  setActiveTab('dashboard');
-                  setIsLoggedIn(true);
-                  setLoginSuccessPopup(null);
-                  pushSystemNotification(
-                    'login',
-                    'User Login Activity',
-                    `${matchedUser.name} (${matchedUser.role}) logged in to the system.`,
-                    'success'
-                  );
-                }, 1000);
               }}
               className="w-full space-y-4"
             >
@@ -2574,9 +2587,29 @@ export default function App() {
         {/* Bottom Terms & Privacy Footer */}
         <div className="text-center text-[11px] text-[#9b9a97] max-w-sm leading-relaxed">
           By continuing, you acknowledge that you understand and agree to the{' '}
-          <span className="underline cursor-pointer">Terms &amp; Conditions</span> and{' '}
-          <span className="underline cursor-pointer">Privacy Policy</span>
+          <button
+            type="button"
+            onClick={() => setLegalModalDoc('terms')}
+            className="underline cursor-pointer hover:text-[#37352f] dark:hover:text-white bg-transparent p-0 font-inherit"
+          >
+            Terms &amp; Conditions
+          </button>{' '}
+          and{' '}
+          <button
+            type="button"
+            onClick={() => setLegalModalDoc('privacy')}
+            className="underline cursor-pointer hover:text-[#37352f] dark:hover:text-white bg-transparent p-0 font-inherit"
+          >
+            Privacy Policy
+          </button>
         </div>
+
+        <LegalModal
+          isOpen={legalModalDoc !== null}
+          activeDoc={legalModalDoc || 'terms'}
+          onChangeDoc={setLegalModalDoc}
+          onClose={() => setLegalModalDoc(null)}
+        />
       </div>
     );
   }
@@ -2829,6 +2862,7 @@ export default function App() {
                   setLogoutSuccessPopup(true);
                   if (logoutTimerRef.current) clearTimeout(logoutTimerRef.current);
                   logoutTimerRef.current = setTimeout(() => {
+                    localStorage.removeItem('tf_auth_token');
                     setActiveTab('dashboard');
                     setIsLoggedIn(false);
                     setLogoutSuccessPopup(false);
@@ -5543,7 +5577,7 @@ export default function App() {
                   {/* Notification Settings Card in System Settings Tab */}
                   <div className="rounded-2xl bg-[#fafcff] dark:bg-[#151b26] border border-[#cbd8ea] dark:border-[#232c3d] p-6 space-y-4">
                     <div className="flex items-center justify-between gap-4 pb-3 border-b border-[#dde7f4] dark:border-[#232c3d]">
-                      <div>
+                      <div className="min-w-0 flex-1">
                         <h3 className="text-sm font-semibold text-[#132030] dark:text-white flex items-center gap-2">
                           <Bell className="w-4 h-4 text-[#2383e2]" />
                           <span>Notification Settings</span>
@@ -5565,8 +5599,8 @@ export default function App() {
                     </div>
 
                     <div className={`space-y-3 ${!notificationsEnabled ? 'opacity-50 pointer-events-none' : ''}`}>
-                      <div className="flex items-center justify-between gap-4 p-3 rounded-xl bg-[#f5f8fc] dark:bg-[#101520] border border-[#dde7f4] dark:border-[#232c3d]">
-                        <div>
+                      <div className="flex items-center justify-between gap-4 px-4 py-3.5 rounded-xl bg-[#f5f8fc] dark:bg-[#101520] border border-[#dde7f4] dark:border-[#232c3d]">
+                        <div className="min-w-0 flex-1 space-y-0.5">
                           <div className="text-xs font-semibold text-[#132030] dark:text-white">
                             Photo Upload &amp; Data Extraction Failure Only
                           </div>
@@ -5586,8 +5620,8 @@ export default function App() {
                         </button>
                       </div>
 
-                      <div className="flex items-center justify-between gap-4 p-3 rounded-xl bg-[#f5f8fc] dark:bg-[#101520] border border-[#dde7f4] dark:border-[#232c3d]">
-                        <div>
+                      <div className="flex items-center justify-between gap-4 px-4 py-3.5 rounded-xl bg-[#f5f8fc] dark:bg-[#101520] border border-[#dde7f4] dark:border-[#232c3d]">
+                        <div className="min-w-0 flex-1 space-y-0.5">
                           <div className="text-xs font-semibold text-[#132030] dark:text-white flex items-center gap-2">
                             <span>Pending on Publishing Deceased Name</span>
                             <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300">
@@ -5612,8 +5646,8 @@ export default function App() {
                         </button>
                       </div>
 
-                      <div className="flex items-center justify-between gap-4 p-3 rounded-xl bg-[#f5f8fc] dark:bg-[#101520] border border-[#dde7f4] dark:border-[#232c3d]">
-                        <div>
+                      <div className="flex items-center justify-between gap-4 px-4 py-3.5 rounded-xl bg-[#f5f8fc] dark:bg-[#101520] border border-[#dde7f4] dark:border-[#232c3d]">
+                        <div className="min-w-0 flex-1 space-y-0.5">
                           <div className="text-xs font-semibold text-[#132030] dark:text-white">
                             User Login Activity
                           </div>
@@ -5633,8 +5667,8 @@ export default function App() {
                         </button>
                       </div>
 
-                      <div className="flex items-center justify-between gap-4 p-3 rounded-xl bg-[#f5f8fc] dark:bg-[#101520] border border-[#dde7f4] dark:border-[#232c3d]">
-                        <div>
+                      <div className="flex items-center justify-between gap-4 px-4 py-3.5 rounded-xl bg-[#f5f8fc] dark:bg-[#101520] border border-[#dde7f4] dark:border-[#232c3d]">
+                        <div className="min-w-0 flex-1 space-y-0.5">
                           <div className="text-xs font-semibold text-[#132030] dark:text-white">
                             New Incoming Database Data
                           </div>
@@ -5671,12 +5705,12 @@ export default function App() {
                     </div>
 
                     <div className="space-y-3">
-                      <div className="flex items-center justify-between gap-4 p-3 rounded-xl bg-[#f5f8fc] dark:bg-[#101520] border border-[#dde7f4] dark:border-[#232c3d]">
-                        <div className="flex items-center gap-3">
-                          <div className="p-2 rounded-lg bg-[#e8eef8] dark:bg-[#1a2333] text-[#2563eb] dark:text-[#60a5fa]">
+                      <div className="flex items-center justify-between gap-4 px-4 py-3.5 rounded-xl bg-[#f5f8fc] dark:bg-[#101520] border border-[#dde7f4] dark:border-[#232c3d]">
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                          <div className="p-2 rounded-lg bg-[#e8eef8] dark:bg-[#1a2333] text-[#2563eb] dark:text-[#60a5fa] shrink-0">
                             <BookOpen className="w-4 h-4" />
                           </div>
-                          <div>
+                          <div className="min-w-0 flex-1 space-y-0.5">
                             <div className="text-xs font-semibold text-[#132030] dark:text-white flex items-center gap-2">
                               <span>Deceased Directory</span>
                               <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-medium ${
@@ -5713,12 +5747,12 @@ export default function App() {
                         </button>
                       </div>
 
-                      <div className="flex items-center justify-between gap-4 p-3 rounded-xl bg-[#f5f8fc] dark:bg-[#101520] border border-[#dde7f4] dark:border-[#232c3d]">
-                        <div className="flex items-center gap-3">
-                          <div className="p-2 rounded-lg bg-[#e8eef8] dark:bg-[#1a2333] text-[#2563eb] dark:text-[#60a5fa]">
+                      <div className="flex items-center justify-between gap-4 px-4 py-3.5 rounded-xl bg-[#f5f8fc] dark:bg-[#101520] border border-[#dde7f4] dark:border-[#232c3d]">
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                          <div className="p-2 rounded-lg bg-[#e8eef8] dark:bg-[#1a2333] text-[#2563eb] dark:text-[#60a5fa] shrink-0">
                             <MapIcon className="w-4 h-4" />
                           </div>
-                          <div>
+                          <div className="min-w-0 flex-1 space-y-0.5">
                             <div className="text-xs font-semibold text-[#132030] dark:text-white flex items-center gap-2">
                               <span>Cemetery Map</span>
                               <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-medium ${
@@ -5754,6 +5788,45 @@ export default function App() {
                           <span />
                         </button>
                       </div>
+                    </div>
+                  </div>
+
+                  {/* Legal & Policies Card */}
+                  <div className="rounded-2xl bg-[#fafcff] dark:bg-[#151b26] border border-[#cbd8ea] dark:border-[#232c3d] p-6 space-y-4">
+                    <div>
+                      <h3 className="text-sm font-semibold text-[#132030] dark:text-white flex items-center gap-2">
+                        <ShieldCheck className="w-4 h-4 text-[#2563eb]" />
+                        <span>Legal &amp; Policies</span>
+                      </h3>
+                      <p className="text-xs text-[#586c85] dark:text-[#8b9bb4] mt-0.5">
+                        Review system usage terms, OCR verification responsibilities, and data privacy governance
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSettingsModalTab('terms');
+                          setSettingsModalOpen(true);
+                        }}
+                        className="px-3.5 py-2 rounded-xl bg-[#f5f8fc] dark:bg-[#101520] text-xs font-medium text-[#132030] dark:text-white flex items-center gap-2 cursor-pointer hover:bg-[#e8eef8] dark:hover:bg-[#1a2333] transition-colors"
+                      >
+                        <FileText className="w-3.5 h-3.5 text-[#2563eb]" />
+                        <span>Terms &amp; Conditions</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSettingsModalTab('privacy');
+                          setSettingsModalOpen(true);
+                        }}
+                        className="px-3.5 py-2 rounded-xl bg-[#f5f8fc] dark:bg-[#101520] text-xs font-medium text-[#132030] dark:text-white flex items-center gap-2 cursor-pointer hover:bg-[#e8eef8] dark:hover:bg-[#1a2333] transition-colors"
+                      >
+                        <ShieldCheck className="w-3.5 h-3.5 text-[#2563eb]" />
+                        <span>Privacy Policy</span>
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -5913,6 +5986,36 @@ export default function App() {
                     </button>
                   </div>
                 </div>
+
+                <div>
+                  <div className="text-[11px] font-medium text-[#787774] dark:text-[#9b9a97] px-2.5 mb-1 mt-3">
+                    Legal
+                  </div>
+                  <div className="space-y-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setSettingsModalTab('terms')}
+                      className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-left ${ settingsModalTab === 'terms'
+                          ? 'bg-[#e8e7e4] dark:bg-[#2c2c2c] font-semibold text-[#37352f] dark:text-white'
+                          : 'text-[#5f5e5b] dark:text-[#9b9a97] hover:bg-[#efefed] dark:hover:bg-[#262626]'
+                      }`}
+                    >
+                      <FileText className="w-3.5 h-3.5" />
+                      <span>Terms &amp; Conditions</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSettingsModalTab('privacy')}
+                      className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-left ${ settingsModalTab === 'privacy'
+                          ? 'bg-[#e8e7e4] dark:bg-[#2c2c2c] font-semibold text-[#37352f] dark:text-white'
+                          : 'text-[#5f5e5b] dark:text-[#9b9a97] hover:bg-[#efefed] dark:hover:bg-[#262626]'
+                      }`}
+                    >
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                      <span>Privacy Policy</span>
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -5975,7 +6078,7 @@ export default function App() {
               {settingsModalTab === 'notifications' && (
                 <div className="space-y-5 max-w-xl">
                   <div className="pb-4 border-b border-[#e8e7e4] dark:border-[#2e2e2e] flex items-center justify-between gap-4">
-                    <div>
+                    <div className="min-w-0 flex-1">
                       <h3 className="text-base font-semibold text-[#37352f] dark:text-white">
                         Notification Settings
                       </h3>
@@ -5983,7 +6086,7 @@ export default function App() {
                         Control when TombFinder notifies the system
                       </p>
                     </div>
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex items-center gap-2.5 shrink-0">
                       <span className="text-xs font-semibold text-[#37352f] dark:text-white">
                         Notification {notificationsEnabled ? 'On' : 'Off'}
                       </span>
@@ -6003,8 +6106,8 @@ export default function App() {
                   {/* 4 Notification Rule Toggles */}
                   <div className={`space-y-3 ${!notificationsEnabled ? 'opacity-50 pointer-events-none' : ''}`}>
                     {/* 1. Photo Upload or Data Extraction Failure Only */}
-                    <div className="flex items-center justify-between gap-4 p-3.5 rounded-xl border border-[#e6e5e3] dark:border-[#333333] bg-[#f7f7f5] dark:bg-[#262626]">
-                      <div className="space-y-0.5">
+                    <div className="flex items-center justify-between gap-4 px-4 py-3.5 rounded-xl border border-[#e6e5e3] dark:border-[#333333] bg-[#f7f7f5] dark:bg-[#262626]">
+                      <div className="min-w-0 flex-1 space-y-0.5">
                         <div className="font-semibold text-[#37352f] dark:text-white flex items-center gap-2">
                           <span>Photo Upload &amp; Data Extraction Failure Only</span>
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-rose-500/15 text-rose-600 dark:text-rose-400">
@@ -6028,8 +6131,8 @@ export default function App() {
                     </div>
 
                     {/* 2. Pending on Publishing the Name of the Deceased */}
-                    <div className="flex items-center justify-between gap-4 p-3.5 rounded-xl border border-[#e6e5e3] dark:border-[#333333] bg-[#f7f7f5] dark:bg-[#262626]">
-                      <div className="space-y-0.5">
+                    <div className="flex items-center justify-between gap-4 px-4 py-3.5 rounded-xl border border-[#e6e5e3] dark:border-[#333333] bg-[#f7f7f5] dark:bg-[#262626]">
+                      <div className="min-w-0 flex-1 space-y-0.5">
                         <div className="font-semibold text-[#37352f] dark:text-white flex items-center gap-2">
                           <span>Pending on Publishing Deceased Name</span>
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300">
@@ -6053,8 +6156,8 @@ export default function App() {
                     </div>
 
                     {/* 3. Notify if Users Log In */}
-                    <div className="flex items-center justify-between gap-4 p-3.5 rounded-xl border border-[#e6e5e3] dark:border-[#333333] bg-[#f7f7f5] dark:bg-[#262626]">
-                      <div className="space-y-0.5">
+                    <div className="flex items-center justify-between gap-4 px-4 py-3.5 rounded-xl border border-[#e6e5e3] dark:border-[#333333] bg-[#f7f7f5] dark:bg-[#262626]">
+                      <div className="min-w-0 flex-1 space-y-0.5">
                         <div className="font-semibold text-[#37352f] dark:text-white">
                           User Login Activity
                         </div>
@@ -6075,8 +6178,8 @@ export default function App() {
                     </div>
 
                     {/* 4. Notify if There is New Incoming Data Uploaded to Database */}
-                    <div className="flex items-center justify-between gap-4 p-3.5 rounded-xl border border-[#e6e5e3] dark:border-[#333333] bg-[#f7f7f5] dark:bg-[#262626]">
-                      <div className="space-y-0.5">
+                    <div className="flex items-center justify-between gap-4 px-4 py-3.5 rounded-xl border border-[#e6e5e3] dark:border-[#333333] bg-[#f7f7f5] dark:bg-[#262626]">
+                      <div className="min-w-0 flex-1 space-y-0.5">
                         <div className="font-semibold text-[#37352f] dark:text-white">
                           New Incoming Database Data
                         </div>
@@ -6198,12 +6301,12 @@ export default function App() {
                     <div className="text-xs font-semibold text-[#37352f] dark:text-white">SideMenu Bar Modules</div>
 
                     {/* Toggle: Deceased Directory */}
-                    <div className="flex items-center justify-between gap-4 p-4 rounded-xl border border-[#e6e5e3] dark:border-[#333333] bg-[#f7f7f5] dark:bg-[#262626]">
-                      <div className="flex items-start gap-3">
-                        <div className="p-2 rounded-lg bg-[#e8e7e4] dark:bg-[#333333] text-[#37352f] dark:text-white mt-0.5">
+                    <div className="flex items-center justify-between gap-4 px-4 py-3.5 rounded-xl border border-[#e6e5e3] dark:border-[#333333] bg-[#f7f7f5] dark:bg-[#262626]">
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <div className="p-2 rounded-lg bg-[#e8e7e4] dark:bg-[#333333] text-[#37352f] dark:text-white shrink-0">
                           <BookOpen className="w-4 h-4" />
                         </div>
-                        <div>
+                        <div className="min-w-0 flex-1 space-y-0.5">
                           <div className="flex items-center gap-2">
                             <span className="font-semibold text-xs text-[#37352f] dark:text-white">Deceased Directory</span>
                             <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-medium ${
@@ -6214,7 +6317,7 @@ export default function App() {
                               {showDeceasedDirectory ? 'Active in Sidebar' : 'Hidden'}
                             </span>
                           </div>
-                          <div className="text-[11px] text-[#787774] dark:text-[#9b9a97] mt-0.5">
+                          <div className="text-[11px] text-[#787774] dark:text-[#9b9a97]">
                             Display the deceased registry records and search directory in the SideMenu Bar.
                           </div>
                         </div>
@@ -6242,12 +6345,12 @@ export default function App() {
                     </div>
 
                     {/* Toggle: Cemetery Map */}
-                    <div className="flex items-center justify-between gap-4 p-4 rounded-xl border border-[#e6e5e3] dark:border-[#333333] bg-[#f7f7f5] dark:bg-[#262626]">
-                      <div className="flex items-start gap-3">
-                        <div className="p-2 rounded-lg bg-[#e8e7e4] dark:bg-[#333333] text-[#37352f] dark:text-white mt-0.5">
+                    <div className="flex items-center justify-between gap-4 px-4 py-3.5 rounded-xl border border-[#e6e5e3] dark:border-[#333333] bg-[#f7f7f5] dark:bg-[#262626]">
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <div className="p-2 rounded-lg bg-[#e8e7e4] dark:bg-[#333333] text-[#37352f] dark:text-white shrink-0">
                           <MapIcon className="w-4 h-4" />
                         </div>
-                        <div>
+                        <div className="min-w-0 flex-1 space-y-0.5">
                           <div className="flex items-center gap-2">
                             <span className="font-semibold text-xs text-[#37352f] dark:text-white">Cemetery Map</span>
                             <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-medium ${
@@ -6258,7 +6361,7 @@ export default function App() {
                               {showCemeteryMap ? 'Active in Sidebar' : 'Hidden'}
                             </span>
                           </div>
-                          <div className="text-[11px] text-[#787774] dark:text-[#9b9a97] mt-0.5">
+                          <div className="text-[11px] text-[#787774] dark:text-[#9b9a97]">
                             Display the 2D interactive cemetery map and geospatial viewer in the SideMenu Bar.
                           </div>
                         </div>
@@ -6285,6 +6388,12 @@ export default function App() {
                       </button>
                     </div>
                   </div>
+                </div>
+              )}
+
+              {(settingsModalTab === 'terms' || settingsModalTab === 'privacy') && (
+                <div className="space-y-5 max-w-xl">
+                  <LegalDocumentContent docType={settingsModalTab} />
                 </div>
               )}
             </div>
@@ -6511,7 +6620,7 @@ export default function App() {
                   </p>
                 </div>
 
-                <div className="space-y-2.5 bg-[#f2f7fd] dark:bg-[#111621] p-3 rounded-xl border border-[#dde7f4] dark:border-[#222b3b]">
+                <div className="space-y-1.5 bg-[#f2f7fd] dark:bg-[#111621] p-2 rounded-xl border border-[#dde7f4] dark:border-[#222b3b]">
                   {(() => {
                     const canWeb = parseBooleanAccess(userForm.can_access_web);
                     const canMobile = parseBooleanAccess(userForm.can_access_mobile);
@@ -6520,12 +6629,12 @@ export default function App() {
                     return (
                       <>
                         {/* 1. Full Control Toggle */}
-                        <div className="flex items-center justify-between gap-4 py-1.5">
-                          <div className="flex items-start gap-3 min-w-0 pr-2">
-                            <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">
+                        <div className="flex items-center justify-between gap-4 px-3 py-2.5 rounded-lg">
+                          <div className="flex items-center gap-3 min-w-0 flex-1">
+                            <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
                               <ShieldCheck className="w-4 h-4" />
                             </div>
-                            <div>
+                            <div className="min-w-0 flex-1 space-y-0.5">
                               <div className="font-semibold text-xs text-[#132030] dark:text-white flex items-center gap-1.5">
                                 <span>Full Control (Web &amp; Mobile)</span>
                               </div>
@@ -6553,15 +6662,15 @@ export default function App() {
                           </button>
                         </div>
 
-                        <div className="h-px bg-[#dde7f4] dark:bg-[#222b3b]" />
+                        <div className="h-px mx-3 bg-[#dde7f4] dark:bg-[#222b3b]" />
 
                         {/* 2. Web System Control Toggle */}
-                        <div className="flex items-center justify-between gap-4 py-1.5">
-                          <div className="flex items-start gap-3 min-w-0 pr-2">
-                            <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-[#2563eb] dark:text-[#60a5fa] flex items-center justify-center shrink-0 mt-0.5">
+                        <div className="flex items-center justify-between gap-4 px-3 py-2.5 rounded-lg">
+                          <div className="flex items-center gap-3 min-w-0 flex-1">
+                            <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-[#2563eb] dark:text-[#60a5fa] flex items-center justify-center shrink-0">
                               <Globe className="w-4 h-4" />
                             </div>
-                            <div>
+                            <div className="min-w-0 flex-1 space-y-0.5">
                               <div className="font-semibold text-xs text-[#132030] dark:text-white flex items-center gap-1.5">
                                 <span>Web System Control</span>
                               </div>
@@ -6587,15 +6696,15 @@ export default function App() {
                           </button>
                         </div>
 
-                        <div className="h-px bg-[#dde7f4] dark:bg-[#222b3b]" />
+                        <div className="h-px mx-3 bg-[#dde7f4] dark:bg-[#222b3b]" />
 
                         {/* 3. Mobile App Control Toggle */}
-                        <div className="flex items-center justify-between gap-4 py-1.5">
-                          <div className="flex items-start gap-3 min-w-0 pr-2">
-                            <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-[#2563eb] dark:text-[#60a5fa] flex items-center justify-center shrink-0 mt-0.5">
+                        <div className="flex items-center justify-between gap-4 px-3 py-2.5 rounded-lg">
+                          <div className="flex items-center gap-3 min-w-0 flex-1">
+                            <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-[#2563eb] dark:text-[#60a5fa] flex items-center justify-center shrink-0">
                               <Smartphone className="w-4 h-4" />
                             </div>
-                            <div>
+                            <div className="min-w-0 flex-1 space-y-0.5">
                               <div className="font-semibold text-xs text-[#132030] dark:text-white flex items-center gap-1.5">
                                 <span>Mobile App Control</span>
                               </div>

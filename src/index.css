@@ -287,6 +287,9 @@ button[role="switch"] {
   align-items: center !important;
   justify-content: flex-start !important;
   flex-shrink: 0 !important;
+  margin: 0 !important;
+  vertical-align: middle !important;
+  line-height: 1 !important;
   border: 0 !important;
   border-width: 0 !important;
   border-style: none !important;

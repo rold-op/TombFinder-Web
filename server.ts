@@ -9,6 +9,7 @@ import { tilesRouter } from './server/mapTiles.js';
 import { warmUpLocalOcr, stopLocalOcr } from './server/localOcr.js';
 import { initDb, loadDb, saveDb } from './server/database.js';
 import { startBackupScheduler } from './server/backup.js';
+import { hashPassword, isPasswordHashed } from './server/security.js';
 
 dotenv.config({ path: ['.env.local', '.env'], quiet: true });
 
@@ -19,11 +20,26 @@ async function startServer() {
   app.use(express.json({ limit: '25mb' }));
   app.use(express.urlencoded({ extended: true, limit: '25mb' }));
 
-  // Enable CORS for mobile apps, external clients, and field devices
+  // CORS configuration: allow explicit ALLOWED_ORIGINS in production, plus local/Capacitor origins
+  const configuredOrigins = (process.env.ALLOWED_ORIGINS || '')
+    .split(',')
+    .map(o => o.trim())
+    .filter(Boolean);
   app.use((req, res, next) => {
-    res.header('Access-Control-Allow-Origin', '*');
+    const origin = req.headers.origin;
+    const isLocalOrCapacitor =
+      !origin ||
+      origin.startsWith('http://localhost') ||
+      origin.startsWith('https://localhost') ||
+      origin.startsWith('http://127.0.0.1') ||
+      origin.startsWith('http://192.168.') ||
+      origin.startsWith('capacitor://');
+
+    if (configuredOrigins.length === 0 || (origin && configuredOrigins.includes(origin)) || isLocalOrCapacitor) {
+      res.header('Access-Control-Allow-Origin', origin || '*');
+    }
     res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-    res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, Authorization');
+    res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, Authorization, x-admin-email');
     if (req.method === 'OPTIONS') {
       res.sendStatus(200);
       return;
@@ -34,7 +50,7 @@ async function startServer() {
   // Connect to MySQL database (with automatic SQLite backup fallback) and start offline OCR
   await initDb();
 
-  // One-time cleanup: mobile-registered accounts keep the username exactly as typed (no @tombfinder.local suffix)
+  // One-time cleanup: keep mobile usernames exact & hash any legacy plaintext passwords
   try {
     const db = loadDb();
     let changed = false;
@@ -43,10 +59,14 @@ async function startServer() {
         u.email = u.username || u.email.slice(0, -'@tombfinder.local'.length);
         changed = true;
       }
+      if (typeof u.password === 'string' && u.password.length > 0 && !isPasswordHashed(u.password)) {
+        u.password = hashPassword(u.password);
+        changed = true;
+      }
     }
     if (changed) saveDb(db);
   } catch (err) {
-    console.warn('[TombFinder] Username cleanup skipped:', err);
+    console.warn('[TombFinder] Startup security/username migration skipped:', err);
   }
   startBackupScheduler();
   if (process.env.DISABLE_LOCAL_OCR !== 'true') warmUpLocalOcr();

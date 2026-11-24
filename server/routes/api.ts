@@ -23,53 +23,86 @@ import {
 } from '../imageManager.js';
 
 import { runBackup, listBackups } from '../backup.js';
+import {
+  hashPassword,
+  isPasswordHashed,
+  verifyPassword,
+  sanitizeUser,
+  issueAuthToken,
+  requireAuth,
+  requireSuperAdmin,
+  type AuthenticatedRequest
+} from '../security.js';
 
 export const apiRouter = express.Router();
 
 // ==================== 1. USERS & TEAM ACCESS (CRUD + AVATAR UPLOAD) ====================
 apiRouter.get('/users', (_req, res) => {
   const db = loadDb();
-  res.json({ users: db.users, presets: AVATAR_PRESETS });
+  res.json({ users: db.users.map(sanitizeUser), presets: AVATAR_PRESETS });
 });
 
 apiRouter.post('/auth/login', (req, res) => {
   const db = loadDb();
-  const { email, password } = req.body;
+  const { email, password, platform } = req.body;
   if (!email || !password) {
-    res.status(400).json({ error: 'Email and password are required.' });
+    res.status(400).json({ error: 'Email/username and password are required.' });
     return;
   }
   const cleanIdentifier = String(email || req.body.username || '').trim().toLowerCase();
   const cleanPassword = String(password);
   const user = db.users.find(
-    u => (u.email.toLowerCase() === cleanIdentifier || u.email.toLowerCase().split('@')[0] === cleanIdentifier || u.name.toLowerCase() === cleanIdentifier || ((u as any).username && (u as any).username.toLowerCase() === cleanIdentifier)) && u.password === cleanPassword
+    u =>
+      u.email.toLowerCase() === cleanIdentifier ||
+      u.email.toLowerCase().split('@')[0] === cleanIdentifier ||
+      u.name.toLowerCase() === cleanIdentifier ||
+      ((u as any).username && (u as any).username.toLowerCase() === cleanIdentifier)
   );
-  if (!user) {
+  if (!user || !verifyPassword(cleanPassword, user.password)) {
     res.status(401).json({ error: 'Invalid email or password.' });
     return;
+  }
+  if (!isPasswordHashed(user.password)) {
+    user.password = hashPassword(cleanPassword);
   }
   if (user.status === 'Suspended') {
     res.status(403).json({ error: 'This account has been suspended.' });
     return;
   }
   const isDenied = (val: unknown) => val === false || val === 0 || val === '0' || val === 'false';
-  const isMobileDenied = isDenied(user.can_access_mobile);
-  if (user.role !== 'Super Admin' && isMobileDenied) {
-    res.status(403).json({ error: 'Access Denied: Mobile application access is disabled for this account. Please contact your Super Admin.' });
-    return;
+  const isWebPlatform = platform === 'web';
+  if (user.role !== 'Super Admin') {
+    if (isWebPlatform && isDenied(user.can_access_web)) {
+      res.status(403).json({ error: 'Access Denied: Web system access is disabled for this account. Please contact your Super Admin.' });
+      return;
+    }
+    if (!isWebPlatform && isDenied(user.can_access_mobile)) {
+      res.status(403).json({ error: 'Access Denied: Mobile application access is disabled for this account. Please contact your Super Admin.' });
+      return;
+    }
   }
-  appendAuditLog(db, 'Staff Login', user.name, 'Access', `User ${user.name} logged in from Mobile App.`);
+  if (isWebPlatform) {
+    db.users.forEach(u => {
+      u.is_current_admin = u.id === user.id;
+    });
+    user.last_active = 'Online now';
+  }
+  appendAuditLog(
+    db,
+    isWebPlatform ? 'Web Admin Login' : 'Staff Login',
+    user.name,
+    'Access',
+    `User ${user.name} logged in from ${isWebPlatform ? 'Web Portal' : 'Mobile App'}.`
+  );
   saveDb(db);
+  const token = issueAuthToken(user);
   res.json({
     success: true,
+    token,
     user: {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      role: user.role,
-      avatar_url: user.avatar_url,
+      ...sanitizeUser(user),
       can_access_web: !isDenied(user.can_access_web),
-      can_access_mobile: !isMobileDenied
+      can_access_mobile: !isDenied(user.can_access_mobile)
     }
   });
 });
@@ -117,7 +150,7 @@ apiRouter.post('/auth/register', (req, res) => {
     last_name: String(last_name).trim(),
     email: cleanEmail,
     role: 'Staff',
-    password: String(password),
+    password: hashPassword(String(password)),
     avatar_url: `https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=200`,
     status: 'Active',
     created_at: new Date().toISOString().split('T')[0],
@@ -139,15 +172,8 @@ apiRouter.post('/auth/register', (req, res) => {
 
   res.json({
     success: true,
-    user: {
-      id: newUser.id,
-      name: newUser.name,
-      username: newUser.username,
-      email: newUser.email,
-      role: newUser.role,
-      avatar_url: newUser.avatar_url,
-      can_access_mobile: true
-    }
+    token: issueAuthToken(newUser),
+    user: sanitizeUser(newUser)
   });
 });
 
@@ -198,27 +224,12 @@ function isValidPassword(pwd: string): boolean {
   );
 }
 
-apiRouter.post('/users', (req, res) => {
+apiRouter.post('/users', (req: AuthenticatedRequest, res, next) => {
   const db = loadDb();
-
-  // Security Enforcement: Only Super Admin is allowed to create a new user
-  if (db.users.length > 0) {
-    const requesterHeader = req.headers['x-admin-email'];
-    const requesterBody = req.body?.requester_email;
-    const requesterEmail = (requesterHeader || requesterBody || '').toString().trim().toLowerCase();
-
-    const activeAdmin = db.users.find(u => u.is_current_admin);
-    const requester = requesterEmail
-      ? db.users.find(u => u.email.toLowerCase() === requesterEmail)
-      : activeAdmin;
-
-    if (!requester || requester.role !== 'Super Admin') {
-      res.status(403).json({
-        error: 'Access Denied: Only a Super Admin is authorized to create a new user.'
-      });
-      return;
-    }
-  }
+  if (db.users.length === 0) return next();
+  return requireSuperAdmin(req, res, next);
+}, (req, res) => {
+  const db = loadDb();
 
   const {
     name,
@@ -270,7 +281,7 @@ apiRouter.post('/users', (req, res) => {
     id: nextId,
     name: String(name).trim(),
     email: String(email).trim().toLowerCase(),
-    password: pwdStr,
+    password: hashPassword(pwdStr),
     role: userRole,
     department: department || '',
     status: status || 'Active',
@@ -291,10 +302,10 @@ apiRouter.post('/users', (req, res) => {
     `Created ${newUser.role} account for ${newUser.name} (${newUser.email}) [Web: ${newUser.can_access_web ? 'Yes' : 'No'}, Mobile: ${newUser.can_access_mobile ? 'Yes' : 'No'}].`
   );
   saveDb(db);
-  res.json(newUser);
+  res.json({ ...sanitizeUser(newUser), token: issueAuthToken(newUser) });
 });
 
-apiRouter.put('/users/:id', (req, res) => {
+apiRouter.put('/users/:id', requireAuth, (req: AuthenticatedRequest, res) => {
   const db = loadDb();
   const userId = Number(req.params.id);
   const user = db.users.find(u => u.id === userId);
@@ -303,17 +314,8 @@ apiRouter.put('/users/:id', (req, res) => {
     return;
   }
 
-  // Security check: Only Super Admin can modify other users, roles, or platform access permissions
-  const requesterHeader = req.headers['x-admin-email'];
-  const requesterBody = req.body?.requester_email;
-  const requesterEmail = (requesterHeader || requesterBody || '').toString().trim().toLowerCase();
-  const activeAdmin = db.users.find(u => u.is_current_admin);
-  const requester = requesterEmail
-    ? db.users.find(u => u.email.toLowerCase() === requesterEmail)
-    : activeAdmin;
-
-  const isSelf = requester && requester.id === userId;
-  const isSuperAdmin = requester && requester.role === 'Super Admin';
+  const isSelf = req.authUser?.id === userId;
+  const isSuperAdmin = req.authUser?.role === 'Super Admin';
 
   if (!isSuperAdmin && !isSelf) {
     res.status(403).json({
@@ -348,7 +350,7 @@ apiRouter.put('/users/:id', (req, res) => {
       });
       return;
     }
-    user.password = pwdStr;
+    user.password = hashPassword(pwdStr);
   }
   if (name !== undefined) user.name = String(name).trim();
   if (email !== undefined) user.email = String(email).trim();
@@ -372,12 +374,16 @@ apiRouter.put('/users/:id', (req, res) => {
     `Updated profile/permissions for ${user.name} (Web: ${user.can_access_web ? 'Enabled' : 'Disabled'}, Mobile: ${user.can_access_mobile ? 'Enabled' : 'Disabled'}).`
   );
   saveDb(db);
-  res.json(user);
+  res.json(sanitizeUser(user));
 });
 
-apiRouter.post('/users/:id/avatar', (req, res) => {
+apiRouter.post('/users/:id/avatar', requireAuth, (req: AuthenticatedRequest, res) => {
   const db = loadDb();
   const userId = Number(req.params.id);
+  if (req.authUser?.role !== 'Super Admin' && req.authUser?.id !== userId) {
+    res.status(403).json({ error: 'Access Denied: Cannot modify another user avatar.' });
+    return;
+  }
   const user = db.users.find(u => u.id === userId);
   if (!user) {
     res.status(404).json({ error: 'User account not found.' });
@@ -391,10 +397,10 @@ apiRouter.post('/users/:id/avatar', (req, res) => {
   user.avatar_url = avatar_url;
   appendAuditLog(db, 'Updated Profile Picture', user.name, 'Access', `Changed profile avatar for ${user.name}.`);
   saveDb(db);
-  res.json({ success: true, user });
+  res.json({ success: true, user: sanitizeUser(user) });
 });
 
-apiRouter.post('/users/:id/activate', (req, res) => {
+apiRouter.post('/users/:id/activate', requireSuperAdmin, (req, res) => {
   const db = loadDb();
   const userId = Number(req.params.id);
   const target = db.users.find(u => u.id === userId);
@@ -408,27 +414,11 @@ apiRouter.post('/users/:id/activate', (req, res) => {
   target.last_active = 'Online now';
   appendAuditLog(db, 'Switched Active Admin Session', target.name, 'Access', `Active admin session switched to ${target.name} (${target.role}).`);
   saveDb(db);
-  res.json({ success: true, activeUser: target, users: db.users });
+  res.json({ success: true, activeUser: sanitizeUser(target), users: db.users.map(sanitizeUser) });
 });
 
-apiRouter.delete('/users/:id', (req, res) => {
+apiRouter.delete('/users/:id', requireSuperAdmin, (req, res) => {
   const db = loadDb();
-
-  // Security Enforcement: Only Super Admin is authorized to delete accounts
-  const requesterHeader = req.headers['x-admin-email'];
-  const requesterBody = req.body?.requester_email;
-  const requesterEmail = (requesterHeader || requesterBody || '').toString().trim().toLowerCase();
-  const activeAdmin = db.users.find(u => u.is_current_admin);
-  const requester = requesterEmail
-    ? db.users.find(u => u.email.toLowerCase() === requesterEmail)
-    : activeAdmin;
-
-  if (!requester || requester.role !== 'Super Admin') {
-    res.status(403).json({
-      error: 'Access Denied: Only a Super Admin is authorized to delete accounts.'
-    });
-    return;
-  }
 
   const userId = Number(req.params.id);
   const index = db.users.findIndex(u => u.id === userId);
@@ -448,7 +438,7 @@ apiRouter.delete('/users/:id', (req, res) => {
   const currentAdmin = db.users.find(u => u.is_current_admin) || db.users[0] || { name: 'Administrator', role: 'Super Admin' };
   appendAuditLog(db, 'Deleted Staff Account', currentAdmin.name, 'Access', `Removed staff account ${removed.name} (${removed.email}).`);
   saveDb(db);
-  res.json({ success: true, users: db.users });
+  res.json({ success: true, users: db.users.map(sanitizeUser) });
 });
 
 // ==================== 2. PADDLE-OCR TOMBSTONE EXTRACTION ====================
@@ -473,7 +463,7 @@ apiRouter.get('/ocr/tasks', (_req, res) => {
   res.json(db.ocr_tasks);
 });
 
-apiRouter.post('/ocr/deduplicate', (_req, res) => {
+apiRouter.post('/ocr/deduplicate', requireAuth, (_req, res) => {
   const db = loadDb();
   const result = deleteDuplicateTasks(db);
   if (result.removedCount > 0) {
@@ -490,7 +480,7 @@ apiRouter.post('/ocr/deduplicate', (_req, res) => {
   res.json({ success: true, ...result, tasks: db.ocr_tasks });
 });
 
-apiRouter.delete('/ocr/tasks/:id', (req, res) => {
+apiRouter.delete('/ocr/tasks/:id', requireAuth, (req, res) => {
   const db = loadDb();
   const taskId = Number(req.params.id);
   const task = db.ocr_tasks.find(t => t.id === taskId);
@@ -516,7 +506,7 @@ apiRouter.delete('/ocr/tasks/:id', (req, res) => {
   res.json({ success: true, tasks: db.ocr_tasks });
 });
 
-apiRouter.put('/ocr/tasks/:id', (req, res) => {
+apiRouter.put('/ocr/tasks/:id', requireAuth, (req, res) => {
   const db = loadDb();
   const taskId = Number(req.params.id);
   const task = db.ocr_tasks.find(t => t.id === taskId);
@@ -651,7 +641,7 @@ apiRouter.put('/ocr/tasks/:id', (req, res) => {
   res.json({ success: true, task, record: savedRecord });
 });
 
-apiRouter.post('/ocr/upload', async (req, res) => {
+apiRouter.post('/ocr/upload', requireAuth, async (req, res) => {
   try {
     const db = loadDb();
     const { image_data_url, latitude, longitude, captured_by, source, cemetery_name } = req.body;
@@ -743,7 +733,7 @@ apiRouter.post('/ocr/upload', async (req, res) => {
   }
 });
 
-apiRouter.post('/ocr/rescan/:id', async (req, res) => {
+apiRouter.post('/ocr/rescan/:id', requireAuth, async (req, res) => {
   const db = loadDb();
   const taskId = Number(req.params.id);
   const task = db.ocr_tasks.find(t => t.id === taskId);
@@ -770,7 +760,7 @@ apiRouter.post('/ocr/rescan/:id', async (req, res) => {
   res.json(task);
 });
 
-apiRouter.post('/ocr/verify', (req, res) => {
+apiRouter.post('/ocr/verify', requireAuth, (req, res) => {
   const db = loadDb();
   const {
     ocr_task_id,
@@ -920,7 +910,7 @@ apiRouter.get('/records/:id', (req, res) => {
   res.json(record);
 });
 
-apiRouter.post('/records', (req, res) => {
+apiRouter.post('/records', requireAuth, (req, res) => {
   const db = loadDb();
   const {
     full_name,
@@ -1009,7 +999,7 @@ apiRouter.post('/records', (req, res) => {
   res.json(newRecord);
 });
 
-apiRouter.put('/records/:id', (req, res) => {
+apiRouter.put('/records/:id', requireAuth, (req, res) => {
   const db = loadDb();
   const recId = Number(req.params.id);
   const record = db.deceased_records.find(r => r.id === recId);
@@ -1057,7 +1047,7 @@ apiRouter.put('/records/:id', (req, res) => {
   res.json(record);
 });
 
-apiRouter.delete('/records/:id', (req, res) => {
+apiRouter.delete('/records/:id', requireAuth, (req, res) => {
   const db = loadDb();
   const recId = Number(req.params.id);
   const idx = db.deceased_records.findIndex(r => r.id === recId);
@@ -1079,7 +1069,7 @@ apiRouter.delete('/records/:id', (req, res) => {
   res.json({ success: true });
 });
 
-apiRouter.post('/records/import-csv', (req, res) => {
+apiRouter.post('/records/import-csv', requireAuth, (req, res) => {
   const db = loadDb();
   const { rows } = req.body;
   if (!Array.isArray(rows) || rows.length === 0) {
@@ -1187,7 +1177,7 @@ apiRouter.get('/cemetery-plots', (_req, res) => {
   res.json(db.cemetery_plots || []);
 });
 
-apiRouter.put('/plots/:id', (req, res) => {
+apiRouter.put('/plots/:id', requireAuth, (req, res) => {
   const db = loadDb();
   const idParam = String(req.params.id);
   const plot = db.cemetery_plots.find(p => String(p.id) === idParam);
@@ -1209,7 +1199,7 @@ apiRouter.put('/plots/:id', (req, res) => {
 });
 
 // Backward-compatible alias for marker calibration
-apiRouter.put('/plots/calibrate/:id', (req, res) => {
+apiRouter.put('/plots/calibrate/:id', requireAuth, (req, res) => {
   const db = loadDb();
   const idParam = String(req.params.id);
   const plot = db.cemetery_plots.find(p => String(p.id) === idParam);
@@ -1234,7 +1224,7 @@ apiRouter.get('/cemeteries', (_req, res) => {
   res.json(db.cemeteries || []);
 });
 
-apiRouter.put('/cemeteries', (req, res) => {
+apiRouter.put('/cemeteries', requireAuth, (req, res) => {
   const list = req.body?.cemeteries;
   if (!Array.isArray(list)) {
     res.status(400).json({ error: 'Body must be { cemeteries: [...] }.' });
@@ -1342,7 +1332,7 @@ apiRouter.get('/settings/ocr', async (_req, res) => {
   });
 });
 
-apiRouter.post('/settings/ocr', async (req, res) => {
+apiRouter.post('/settings/ocr', requireAuth, async (req, res) => {
   const { gemini_api_key } = req.body;
   if (typeof gemini_api_key === 'string') {
     setGeminiApiKey(gemini_api_key.trim());
@@ -1424,7 +1414,7 @@ apiRouter.get('/reports/summary', (_req, res) => {
   });
 });
 
-apiRouter.post('/reports/generate', (req, res) => {
+apiRouter.post('/reports/generate', requireAuth, (req, res) => {
   const db = loadDb();
   const { report_type } = req.body;
   const currentAdmin = db.users.find(u => u.is_current_admin) || db.users[0] || { name: 'Administrator', role: 'Super Admin' };
@@ -1473,7 +1463,7 @@ apiRouter.post('/reports/generate', (req, res) => {
   });
 });
 
-apiRouter.get('/reports/activity-logs/csv', (_req, res) => {
+apiRouter.get('/reports/activity-logs/csv', requireAuth, (_req, res) => {
   const db = loadDb();
   const logs = db.audit_logs || [];
   const headers = ['Log ID', 'Timestamp', 'Actor / User', 'Category', 'Action Performed', 'Activity Details'];
@@ -1499,7 +1489,7 @@ apiRouter.get('/reports/activity-logs/csv', (_req, res) => {
 });
 
 // ==================== 6. VS CODE & DOCKER PROJECT FILES ====================
-apiRouter.get('/vscode-project/files', (_req, res) => {
+apiRouter.get('/vscode-project/files', requireSuperAdmin, (_req, res) => {
   res.json({
     project_name: 'TombFinder',
     files: VSCODE_PROJECT_FILES,
