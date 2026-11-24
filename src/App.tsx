@@ -263,14 +263,24 @@ export default function App() {
     };
   }, [activeTab, dashboardKey]);
 
-  // Login Page & Notion Sidebar State (persisted in localStorage so refreshing stays on the active page)
+  // Login Page & Notion Sidebar State (persisted in localStorage, requires valid auth token)
   const [isLoggedIn, setIsLoggedIn] = useState<boolean>(() => {
     try {
-      return localStorage.getItem('tombfinder_logged_in') === 'true';
+      return localStorage.getItem('tombfinder_logged_in') === 'true' && Boolean(localStorage.getItem('tf_auth_token'));
     } catch {
       return false;
     }
   });
+
+  useEffect(() => {
+    const onAuthExpired = () => {
+      localStorage.removeItem('tf_auth_token');
+      localStorage.removeItem('tombfinder_logged_in');
+      setIsLoggedIn(false);
+    };
+    window.addEventListener('tf:auth-expired', onAuthExpired);
+    return () => window.removeEventListener('tf:auth-expired', onAuthExpired);
+  }, []);
   const [loginEmail, setLoginEmail] = useState<string>(() => {
     try {
       return localStorage.getItem('tombfinder_user_email') || '';
