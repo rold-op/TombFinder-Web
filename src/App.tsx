@@ -141,12 +141,27 @@ function parseNameComponents(fullName: string) {
 }
 
 function formatFullName(first?: string, middle?: string, surname?: string, suffix?: string, prefix?: string): string {
+  let f = (first || '').trim();
+  const m = (middle || '').trim();
+  let s = (surname || '').trim();
+  const suf = (suffix || '').trim();
+  const pre = (prefix || '').trim();
+
+  if (pre && f.toLowerCase().startsWith(pre.toLowerCase() + ' ')) {
+    f = f.slice(pre.length).trim();
+  } else if (pre && f.toLowerCase() === pre.toLowerCase()) {
+    f = '';
+  }
+  if (suf && s.toLowerCase().endsWith(' ' + suf.toLowerCase())) {
+    s = s.slice(0, s.length - suf.length).trim();
+  }
+
   const parts: string[] = [];
-  if (prefix?.trim()) parts.push(prefix.trim());
-  if (first?.trim()) parts.push(first.trim());
-  if (middle?.trim()) parts.push(middle.trim().endsWith('.') ? middle.trim() : `${middle.trim()}.`);
-  if (surname?.trim()) parts.push(surname.trim());
-  if (suffix?.trim()) parts.push(suffix.trim());
+  if (pre) parts.push(pre);
+  if (f) parts.push(f);
+  if (m) parts.push(m.endsWith('.') ? m : `${m}.`);
+  if (s) parts.push(s);
+  if (suf) parts.push(suf);
   return parts.join(' ');
 }
 

@@ -70,6 +70,24 @@ async function startServer() {
         changed = true;
       }
     }
+    // Deduplicate existing deceased records by ocr_task_id or normalized name + dates
+    const seenTasks = new Set<number>();
+    const seenKeys = new Set<string>();
+    const dedupedRecords = [];
+    for (const r of db.deceased_records) {
+      const nameKey = (r.full_name || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+      const key = `${nameKey}|${r.birth_date || ''}|${r.death_date || ''}`;
+      if ((r.ocr_task_id && seenTasks.has(r.ocr_task_id)) || (nameKey && seenKeys.has(key))) {
+        changed = true;
+        continue;
+      }
+      if (r.ocr_task_id) seenTasks.add(r.ocr_task_id);
+      if (nameKey) seenKeys.add(key);
+      dedupedRecords.push(r);
+    }
+    if (dedupedRecords.length !== db.deceased_records.length) {
+      db.deceased_records = dedupedRecords;
+    }
     if (changed) saveDb(db);
   } catch (err) {
     console.warn('[TombFinder] Startup security/username migration skipped:', err);

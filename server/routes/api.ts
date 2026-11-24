@@ -238,13 +238,55 @@ export function parseNameComponents(fullName: string) {
 }
 
 export function formatFullName(first?: string, middle?: string, surname?: string, suffix?: string, prefix?: string): string {
+  let f = (first || '').trim();
+  const m = (middle || '').trim();
+  let s = (surname || '').trim();
+  const suf = (suffix || '').trim();
+  const pre = (prefix || '').trim();
+
+  if (pre && f.toLowerCase().startsWith(pre.toLowerCase() + ' ')) {
+    f = f.slice(pre.length).trim();
+  } else if (pre && f.toLowerCase() === pre.toLowerCase()) {
+    f = '';
+  }
+  if (suf && s.toLowerCase().endsWith(' ' + suf.toLowerCase())) {
+    s = s.slice(0, s.length - suf.length).trim();
+  }
+
   const parts: string[] = [];
-  if (prefix?.trim()) parts.push(prefix.trim());
-  if (first?.trim()) parts.push(first.trim());
-  if (middle?.trim()) parts.push(middle.trim().endsWith('.') ? middle.trim() : `${middle.trim()}.`);
-  if (surname?.trim()) parts.push(surname.trim());
-  if (suffix?.trim()) parts.push(suffix.trim());
+  if (pre) parts.push(pre);
+  if (f) parts.push(f);
+  if (m) parts.push(m.endsWith('.') ? m : `${m}.`);
+  if (s) parts.push(s);
+  if (suf) parts.push(suf);
   return parts.join(' ');
+}
+
+function normalizeCorePersonKey(fullName: string): string {
+  const parsed = parseNameComponents(fullName || '');
+  const core = [parsed.first_name, parsed.surname, parsed.suffix].filter(Boolean).join(' ').trim();
+  return (core || fullName || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+export function findDuplicateDeceasedRecord(
+  records: DeceasedRecord[],
+  candidate: { full_name: string; birth_date?: string; death_date?: string; ocr_task_id?: number; excludeId?: number }
+): number {
+  const targetFull = (candidate.full_name || '').trim().toLowerCase();
+  const targetCore = normalizeCorePersonKey(candidate.full_name || '');
+  const bDate = (candidate.birth_date || '').trim();
+  const dDate = (candidate.death_date || '').trim();
+
+  return records.findIndex(r => {
+    if (candidate.excludeId && r.id === candidate.excludeId) return false;
+    if (candidate.ocr_task_id && r.ocr_task_id === candidate.ocr_task_id) return true;
+    if (r.full_name && r.full_name.trim().toLowerCase() === targetFull) return true;
+    if (targetCore && normalizeCorePersonKey(r.full_name || '') === targetCore) {
+      const sameDates = (!bDate || !r.birth_date || r.birth_date === bDate) && (!dDate || !r.death_date || r.death_date === dDate);
+      if (sameDates) return true;
+    }
+    return false;
+  });
 }
 
 function isValidPassword(pwd: string): boolean {
@@ -603,9 +645,12 @@ apiRouter.put('/ocr/tasks/:id', requireAuth, (req, res) => {
       ? formatFullName(task.first_name, task.middle_initial, task.surname, task.suffix, task.prefix)
       : (task.suggested_name || `Pending Capture #${task.id}`);
 
-    const existingIdx = db.deceased_records.findIndex(
-      r => (r.ocr_task_id && r.ocr_task_id === task.id) || (r.full_name && r.full_name.toLowerCase() === finalFullName.toLowerCase())
-    );
+    const existingIdx = findDuplicateDeceasedRecord(db.deceased_records, {
+      full_name: finalFullName,
+      birth_date: task.suggested_birth_date,
+      death_date: task.suggested_death_date,
+      ocr_task_id: task.id
+    });
 
     const currentAdmin = db.users.find(u => u.is_current_admin) || db.users[0] || { name: 'Administrator', role: 'Super Admin' };
 
@@ -836,10 +881,13 @@ apiRouter.post('/ocr/verify', requireAuth, (req, res) => {
 
   const nextRecordId = db.deceased_records.length > 0 ? Math.max(...db.deceased_records.map(r => r.id)) + 1 : 1;
 
-  // Check if record already exists for this name, update or insert
-  const existingIdx = db.deceased_records.findIndex(
-    r => (task && r.ocr_task_id === task.id) || r.full_name.toLowerCase() === finalFullName.toLowerCase()
-  );
+  // Check if record already exists for this task/person (prevent duplicate entries)
+  const existingIdx = findDuplicateDeceasedRecord(db.deceased_records, {
+    full_name: finalFullName,
+    birth_date,
+    death_date,
+    ocr_task_id: task?.id
+  });
 
   let savedRecord: DeceasedRecord;
   if (existingIdx !== -1) {
@@ -986,6 +1034,17 @@ apiRouter.post('/records', requireAuth, (req, res) => {
     res.status(400).json({ error: 'Deceased name is required.' });
     return;
   }
+  const dupIdx = findDuplicateDeceasedRecord(db.deceased_records, {
+    full_name: finalFullName,
+    birth_date,
+    death_date
+  });
+  if (dupIdx !== -1) {
+    res.status(409).json({
+      error: `A deceased record for "${db.deceased_records[dupIdx].full_name}" already exists in the registry.`
+    });
+    return;
+  }
   const parsedIfMissing = parseNameComponents(finalFullName);
   const recPrefix = prefix !== undefined ? cleanPrefix : parsedIfMissing.prefix;
   const recFirstName = cleanFirst || parsedIfMissing.first_name;
@@ -1095,6 +1154,13 @@ apiRouter.put('/records/:id', requireAuth, (req, res) => {
   if (epitaph !== undefined) record.epitaph = epitaph;
   if (status !== undefined) record.status = status;
 
+  // Keep linked cemetery plot synced so occupant info never duplicates or goes stale
+  const linkedPlot = db.cemetery_plots.find(p => p.record_id === record.id);
+  if (linkedPlot) {
+    linkedPlot.occupant_name = record.full_name;
+    linkedPlot.lifespan = `${record.birth_date} – ${record.death_date}`;
+  }
+
   const currentAdmin = db.users.find(u => u.is_current_admin) || db.users[0] || { name: 'Administrator', role: 'Super Admin' };
   appendAuditLog(db, 'Edited Deceased Record', currentAdmin.name, 'Records', `Updated registry record for ${record.full_name}.`);
   saveDb(db);
@@ -1137,21 +1203,31 @@ apiRouter.post('/records/import-csv', requireAuth, (req, res) => {
   for (const item of rows) {
     const fullName = String(item.full_name || item.FullName || '').trim();
     if (!fullName) continue;
+    const birthDate = item.birth_date || item.BirthDate || '1954-06-15';
+    const deathDate = item.death_date || item.DeathDate || '2021-09-12';
 
-    const isDup = db.deceased_records.some(
-      r => r.full_name.toLowerCase() === fullName.toLowerCase()
-    );
-    if (isDup) {
+    const dupIdx = findDuplicateDeceasedRecord(db.deceased_records, {
+      full_name: fullName,
+      birth_date: birthDate,
+      death_date: deathDate
+    });
+    if (dupIdx !== -1) {
       skippedDuplicates++;
       continue;
     }
 
+    const parsed = parseNameComponents(fullName);
     const nextId = db.deceased_records.length > 0 ? Math.max(...db.deceased_records.map(r => r.id)) + 1 : 1;
     const rec: DeceasedRecord = {
       id: nextId,
       full_name: fullName,
-      birth_date: item.birth_date || item.BirthDate || '1954-06-15',
-      death_date: item.death_date || item.DeathDate || '2021-09-12',
+      prefix: parsed.prefix,
+      first_name: parsed.first_name,
+      surname: parsed.surname,
+      middle_initial: parsed.middle_initial,
+      suffix: parsed.suffix,
+      birth_date: birthDate,
+      death_date: deathDate,
       cemetery_name: item.cemetery_name || 'Cabadbaran Public Cemetery',
       latitude: Number(item.latitude || 9.12445),
       longitude: Number(item.longitude || 125.53416),
