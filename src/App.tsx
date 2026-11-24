@@ -1661,6 +1661,7 @@ export default function App() {
   };
 
   const openDeceasedDetailModal = (rec: DeceasedRecord) => {
+    setDetailUserCoords(null);
     setDetailRecord(rec);
     resolveCurrentLocationForRecord(rec);
   };

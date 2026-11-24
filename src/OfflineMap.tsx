@@ -149,13 +149,14 @@ export default function OfflineMap({
     baseRef.current.addTo(map);
   }, [satellite]);
 
-  // Re-center when the focus point changes
+  // Re-center when the focus point changes (skip if an active route is controlling bounds)
   useEffect(() => {
+    if (navigationRoute) return;
     mapRef.current?.setView(center, mapRef.current.getZoom() || zoom, {
       animate: true,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [center[0], center[1]]);
+  }, [center[0], center[1], Boolean(navigationRoute)]);
 
   // Markers
   useEffect(() => {
@@ -182,20 +183,32 @@ export default function OfflineMap({
     }
   }, [markers, selectedId]);
 
-  // Navigation Route from user's exact location to deceased tomb
+  const navOriginLat = navigationRoute?.origin?.[0];
+  const navOriginLng = navigationRoute?.origin?.[1];
+  const navDestLat = navigationRoute?.destination?.[0];
+  const navDestLng = navigationRoute?.destination?.[1];
+  const navOriginLabel = navigationRoute?.originLabel || "My Exact Location";
+  const navDestLabel = navigationRoute?.destLabel || "Deceased Tomb";
+
+  // Navigation Route from user's exact location to deceased tomb (keyed on primitives so polling re-renders don't reset route)
   useEffect(() => {
     const map = mapRef.current;
     const routeLayer = routeLayerRef.current;
     if (!map || !routeLayer) return;
     routeLayer.clearLayers();
-    if (!navigationRoute) return;
+    if (
+      navOriginLat === undefined ||
+      navOriginLng === undefined ||
+      navDestLat === undefined ||
+      navDestLng === undefined
+    ) {
+      return;
+    }
 
-    const {
-      origin,
-      destination,
-      originLabel = "My Exact Location",
-      destLabel = "Deceased Tomb",
-    } = navigationRoute;
+    const origin: [number, number] = [navOriginLat, navOriginLng];
+    const destination: [number, number] = [navDestLat, navDestLng];
+    const originLabel = navOriginLabel;
+    const destLabel = navDestLabel;
     if (
       !Number.isFinite(origin[0]) ||
       !Number.isFinite(origin[1]) ||
@@ -284,8 +297,8 @@ export default function OfflineMap({
     let active = true;
     const fetchWalkingRoute = async () => {
       try {
-        const url = `https://router.project-osrm.org/route/v1/walking/${origin[1]},${origin[0]};${destination[1]},${destination[0]}?overview=full&geometries=geojson`;
-        const res = await fetch(url, { signal: AbortSignal.timeout(3500) });
+        const url = `https://router.project-osrm.org/route/v1/foot/${origin[1]},${origin[0]};${destination[1]},${destination[0]}?overview=full&geometries=geojson`;
+        const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
         if (!res.ok || !active) return;
         const data = await res.json();
         if (data.routes && data.routes[0]?.geometry?.coordinates?.length) {
@@ -312,7 +325,7 @@ export default function OfflineMap({
     return () => {
       active = false;
     };
-  }, [navigationRoute]);
+  }, [navOriginLat, navOriginLng, navDestLat, navDestLng, navOriginLabel, navDestLabel]);
 
   return (
     <div className={`relative ${className}`} title={title}>
