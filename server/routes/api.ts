@@ -177,12 +177,43 @@ apiRouter.post('/auth/register', (req, res) => {
   });
 });
 
+const HONORIFIC_PREFIXES = [
+  'Dr.', 'Prof.', 'Assoc. Prof.', 'Asst. Prof.', 'Prof. Em.', 'Prof. Dr.',
+  'Dean', 'Chancellor', 'Provost', 'Rector', 'President',
+  'Atty.', 'Adv.', 'Counsel', 'Counsellor',
+  'Engr.', 'Ir.', 'Ing.', 'Dipl.-Ing.', 'Arch.', 'Ar.', 'Capt.', 'Chief Engr.', 'Matron',
+  'Hon.', 'The Hon.', 'Rt. Hon.', 'H.E.', 'Pres.', 'VP', 'PM', 'Sen.', 'Rep.', 'Cong.',
+  'Gov.', 'Vice Gov.', 'Mayor', 'Vice Mayor', 'Sec.', 'Usec.', 'Asec.', 'Dir.', 'Exec. Dir.',
+  'Comm.', 'Amb.', 'Consul', 'BM', 'Councilor', 'Coun.', 'Kon.',
+  'Punong Brgy.', 'Brgy. Capt.', 'Kap.', 'Kgwd.', 'SK Chair',
+  'Judge', 'Justice', 'Chief Justice', 'Magistrate',
+  'Rev.', 'Most Rev.', 'Right Rev.', 'Very Rev.', 'Msgr.', 'Fr.', 'Sr.', 'Br.',
+  'Pastor', 'Ptr.', 'Elder', 'Deacon', 'Bishop', 'Archbishop', 'Cardinal', 'Pope',
+  'Imam', 'Sheikh', 'Sheikha', 'Shaykh', 'Mufti', 'Ustadh', 'Ustadha',
+  'Rabbi', 'Cantor', 'Ven.', 'Swami', 'Guru',
+  'MA', 'AM', 'MS', 'MSc', 'SM', 'MAEd', 'MEd', 'MBA', 'MFA', 'MPA', 'MPH', 'MPhil', 'LLM',
+  'PhD', 'EdD', 'DBA', 'JD', 'MD', 'DDS', 'DMD', 'DVM',
+  'CPA', 'LPT', 'RN', 'RMT', 'RPh', 'Esq.', 'PMP'
+];
+const HONORIFIC_PREFIX_MATCHES = [...HONORIFIC_PREFIXES].sort((a, b) => b.length - a.length);
+
 export function parseNameComponents(fullName: string) {
-  if (!fullName) return { first_name: '', surname: '', middle_initial: '', suffix: '' };
+  if (!fullName) return { prefix: '', first_name: '', surname: '', middle_initial: '', suffix: '' };
+  let clean = fullName.trim();
+  let prefix = '';
+  for (const cand of HONORIFIC_PREFIX_MATCHES) {
+    const escaped = cand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(`^${escaped}(?:\\s+|$)`, 'i');
+    if (re.test(clean)) {
+      prefix = cand;
+      clean = clean.replace(re, '').trim();
+      break;
+    }
+  }
   const suffixes = ['jr', 'jr.', 'sr', 'sr.', 'ii', 'iii', 'iv', 'v'];
-  const tokens = fullName.trim().split(/\s+/);
-  if (tokens.length === 0) return { first_name: '', surname: '', middle_initial: '', suffix: '' };
-  if (tokens.length === 1) return { first_name: tokens[0], surname: '', middle_initial: '', suffix: '' };
+  const tokens = clean.split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return { prefix, first_name: '', surname: '', middle_initial: '', suffix: '' };
+  if (tokens.length === 1) return { prefix, first_name: tokens[0], surname: '', middle_initial: '', suffix: '' };
 
   let suffix = '';
   const lastToken = tokens[tokens.length - 1];
@@ -191,7 +222,7 @@ export function parseNameComponents(fullName: string) {
   }
 
   if (tokens.length === 1) {
-    return { first_name: tokens[0], surname: '', middle_initial: '', suffix };
+    return { prefix, first_name: tokens[0], surname: '', middle_initial: '', suffix };
   }
 
   let middle_initial = '';
@@ -203,11 +234,12 @@ export function parseNameComponents(fullName: string) {
 
   const first_name = tokens[0];
   const surname = tokens.slice(1).join(' ');
-  return { first_name, surname, middle_initial, suffix };
+  return { prefix, first_name, surname, middle_initial, suffix };
 }
 
-export function formatFullName(first?: string, middle?: string, surname?: string, suffix?: string): string {
+export function formatFullName(first?: string, middle?: string, surname?: string, suffix?: string, prefix?: string): string {
   const parts: string[] = [];
+  if (prefix?.trim()) parts.push(prefix.trim());
   if (first?.trim()) parts.push(first.trim());
   if (middle?.trim()) parts.push(middle.trim().endsWith('.') ? middle.trim() : `${middle.trim()}.`);
   if (surname?.trim()) parts.push(surname.trim());
@@ -517,6 +549,7 @@ apiRouter.put('/ocr/tasks/:id', requireAuth, (req, res) => {
 
   const {
     suggested_name,
+    prefix,
     first_name,
     surname,
     middle_initial,
@@ -532,17 +565,19 @@ apiRouter.put('/ocr/tasks/:id', requireAuth, (req, res) => {
     quiet
   } = req.body;
 
+  if (prefix !== undefined) task.prefix = prefix;
   if (first_name !== undefined) task.first_name = first_name;
   if (surname !== undefined) task.surname = surname;
   if (middle_initial !== undefined) task.middle_initial = middle_initial;
   if (suffix !== undefined) task.suffix = suffix;
 
-  const derivedName = formatFullName(task.first_name, task.middle_initial, task.surname, task.suffix);
+  const derivedName = formatFullName(task.first_name, task.middle_initial, task.surname, task.suffix, task.prefix);
   if (derivedName) {
     task.suggested_name = derivedName;
   } else if (suggested_name !== undefined) {
     task.suggested_name = suggested_name;
     const parsed = parseNameComponents(suggested_name);
+    if (!task.prefix) task.prefix = parsed.prefix;
     if (!task.first_name) task.first_name = parsed.first_name;
     if (!task.surname) task.surname = parsed.surname;
     if (!task.middle_initial) task.middle_initial = parsed.middle_initial;
@@ -565,7 +600,7 @@ apiRouter.put('/ocr/tasks/:id', requireAuth, (req, res) => {
     const targetRecStatus = 'Pending Verification';
 
     const finalFullName = (task.first_name || task.surname)
-      ? formatFullName(task.first_name, task.middle_initial, task.surname, task.suffix)
+      ? formatFullName(task.first_name, task.middle_initial, task.surname, task.suffix, task.prefix)
       : (task.suggested_name || `Pending Capture #${task.id}`);
 
     const existingIdx = db.deceased_records.findIndex(
@@ -578,6 +613,7 @@ apiRouter.put('/ocr/tasks/:id', requireAuth, (req, res) => {
       savedRecord = {
         ...db.deceased_records[existingIdx],
         full_name: finalFullName,
+        prefix: task.prefix || '',
         first_name: task.first_name || '',
         surname: task.surname || '',
         middle_initial: task.middle_initial || '',
@@ -600,6 +636,7 @@ apiRouter.put('/ocr/tasks/:id', requireAuth, (req, res) => {
       savedRecord = {
         id: nextId,
         full_name: finalFullName,
+        prefix: task.prefix || '',
         first_name: task.first_name || '',
         surname: task.surname || '',
         middle_initial: task.middle_initial || '',
@@ -765,6 +802,7 @@ apiRouter.post('/ocr/verify', requireAuth, (req, res) => {
   const {
     ocr_task_id,
     full_name,
+    prefix,
     first_name,
     surname,
     middle_initial,
@@ -780,15 +818,17 @@ apiRouter.post('/ocr/verify', requireAuth, (req, res) => {
   const task = db.ocr_tasks.find(t => t.id === Number(ocr_task_id));
   const currentAdmin = db.users.find(u => u.is_current_admin) || db.users[0] || { name: 'Administrator', role: 'Super Admin' };
 
+  const cleanPrefix = prefix !== undefined ? String(prefix).trim() : '';
   const cleanFirst = first_name !== undefined ? String(first_name).trim() : '';
   const cleanSur = surname !== undefined ? String(surname).trim() : '';
   const cleanMid = middle_initial !== undefined ? String(middle_initial).trim() : '';
   const cleanSuf = suffix !== undefined ? String(suffix).trim() : '';
   const finalFullName = (cleanFirst || cleanSur)
-    ? formatFullName(cleanFirst, cleanMid, cleanSur, cleanSuf)
+    ? formatFullName(cleanFirst, cleanMid, cleanSur, cleanSuf, cleanPrefix)
     : String(full_name || '').trim();
 
   const parsedIfMissing = parseNameComponents(finalFullName);
+  const recPrefix = prefix !== undefined ? cleanPrefix : parsedIfMissing.prefix;
   const recFirstName = cleanFirst || parsedIfMissing.first_name;
   const recSurname = cleanSur || parsedIfMissing.surname;
   const recMiddle = cleanMid || parsedIfMissing.middle_initial;
@@ -798,7 +838,7 @@ apiRouter.post('/ocr/verify', requireAuth, (req, res) => {
 
   // Check if record already exists for this name, update or insert
   const existingIdx = db.deceased_records.findIndex(
-    r => r.full_name.toLowerCase() === finalFullName.toLowerCase()
+    r => (task && r.ocr_task_id === task.id) || r.full_name.toLowerCase() === finalFullName.toLowerCase()
   );
 
   let savedRecord: DeceasedRecord;
@@ -806,6 +846,7 @@ apiRouter.post('/ocr/verify', requireAuth, (req, res) => {
     savedRecord = {
       ...db.deceased_records[existingIdx],
       full_name: finalFullName,
+      prefix: recPrefix,
       first_name: recFirstName,
       surname: recSurname,
       middle_initial: recMiddle,
@@ -824,6 +865,7 @@ apiRouter.post('/ocr/verify', requireAuth, (req, res) => {
     savedRecord = {
       id: nextRecordId,
       full_name: finalFullName,
+      prefix: recPrefix,
       first_name: recFirstName,
       surname: recSurname,
       middle_initial: recMiddle,
@@ -846,6 +888,7 @@ apiRouter.post('/ocr/verify', requireAuth, (req, res) => {
   if (task) {
     task.status = 'Verified';
     task.suggested_name = savedRecord.full_name;
+    task.prefix = recPrefix;
     task.first_name = recFirstName;
     task.surname = recSurname;
     task.middle_initial = recMiddle;
@@ -914,6 +957,7 @@ apiRouter.post('/records', requireAuth, (req, res) => {
   const db = loadDb();
   const {
     full_name,
+    prefix,
     first_name,
     surname,
     middle_initial,
@@ -927,19 +971,23 @@ apiRouter.post('/records', requireAuth, (req, res) => {
     status
   } = req.body;
 
+  const cleanPrefix = prefix !== undefined ? String(prefix).trim() : '';
   const cleanFirst = first_name !== undefined ? String(first_name).trim() : '';
   const cleanSur = surname !== undefined ? String(surname).trim() : '';
   const cleanMid = middle_initial !== undefined ? String(middle_initial).trim() : '';
   const cleanSuf = suffix !== undefined ? String(suffix).trim() : '';
   const finalFullName = (cleanFirst || cleanSur)
-    ? formatFullName(cleanFirst, cleanMid, cleanSur, cleanSuf)
-    : String(full_name || '').trim();
+    ? formatFullName(cleanFirst, cleanMid, cleanSur, cleanSuf, cleanPrefix)
+    : (cleanPrefix && full_name && !String(full_name).trim().toLowerCase().startsWith(cleanPrefix.toLowerCase())
+      ? `${cleanPrefix} ${String(full_name).trim()}`
+      : String(full_name || '').trim());
 
   if (!finalFullName) {
     res.status(400).json({ error: 'Deceased name is required.' });
     return;
   }
   const parsedIfMissing = parseNameComponents(finalFullName);
+  const recPrefix = prefix !== undefined ? cleanPrefix : parsedIfMissing.prefix;
   const recFirstName = cleanFirst || parsedIfMissing.first_name;
   const recSurname = cleanSur || parsedIfMissing.surname;
   const recMiddle = cleanMid || parsedIfMissing.middle_initial;
@@ -951,6 +999,7 @@ apiRouter.post('/records', requireAuth, (req, res) => {
   const newRecord: DeceasedRecord = {
     id: nextId,
     full_name: finalFullName,
+    prefix: recPrefix,
     first_name: recFirstName,
     surname: recSurname,
     middle_initial: recMiddle,
@@ -1009,6 +1058,7 @@ apiRouter.put('/records/:id', requireAuth, (req, res) => {
   }
   const {
     full_name,
+    prefix,
     first_name,
     surname,
     middle_initial,
@@ -1022,16 +1072,20 @@ apiRouter.put('/records/:id', requireAuth, (req, res) => {
     status
   } = req.body;
 
+  if (prefix !== undefined) record.prefix = String(prefix).trim();
   if (first_name !== undefined) record.first_name = String(first_name).trim();
   if (surname !== undefined) record.surname = String(surname).trim();
   if (middle_initial !== undefined) record.middle_initial = String(middle_initial).trim();
   if (suffix !== undefined) record.suffix = String(suffix).trim();
 
-  const derived = formatFullName(record.first_name, record.middle_initial, record.surname, record.suffix);
+  const derived = formatFullName(record.first_name, record.middle_initial, record.surname, record.suffix, record.prefix);
   if (derived) {
     record.full_name = derived;
   } else if (full_name !== undefined) {
-    record.full_name = String(full_name).trim();
+    const baseName = String(full_name).trim();
+    record.full_name = record.prefix && !baseName.toLowerCase().startsWith(record.prefix.toLowerCase())
+      ? `${record.prefix} ${baseName}`
+      : baseName;
   }
   if (birth_date !== undefined) record.birth_date = birth_date;
   if (death_date !== undefined) record.death_date = death_date;

@@ -642,6 +642,7 @@ export default function App() {
   const [recordModalOpen, setRecordModalOpen] = useState<boolean>(false);
   const [editingRecord, setEditingRecord] = useState<DeceasedRecord | null>(null);
   const [recordForm, setRecordForm] = useState({
+    prefix: '',
     full_name: '',
     birth_date: '',
     death_date: '',
@@ -1601,8 +1602,10 @@ export default function App() {
 
   // ==================== HANDLERS: DECEASED RECORDS & CSV ====================
   const openEditRecordModal = (rec: DeceasedRecord) => {
+    const parsed = parseNameComponents(rec.full_name || '');
     setEditingRecord(rec);
     setRecordForm({
+      prefix: rec.prefix || parsed.prefix || '',
       full_name: rec.full_name,
       birth_date: rec.birth_date,
       death_date: rec.death_date,
@@ -4785,8 +4788,13 @@ export default function App() {
                               className="w-10 h-12 rounded-lg object-cover border border-[#cbd8ea] dark:border-[#2a3447] shrink-0"
                             />
                             <div className="min-w-0">
-                              <h4 className="font-semibold text-sm text-[#132030] dark:text-white truncate">
-                                {rec.full_name}
+                              <h4 className="font-semibold text-sm text-[#132030] dark:text-white truncate flex items-center gap-1.5">
+                                {rec.prefix && (
+                                  <span className="px-1.5 py-0.5 rounded bg-blue-500/10 text-[#2563eb] dark:text-[#60a5fa] text-[10px] font-semibold shrink-0">
+                                    {rec.prefix}
+                                  </span>
+                                )}
+                                <span className="truncate">{rec.full_name}</span>
                               </h4>
                               <p className="text-[11px] text-[#586c85] dark:text-[#8b9bb4] truncate">
                                 {rec.epitaph || 'No inscription epitaph'}
@@ -4870,8 +4878,13 @@ export default function App() {
                                   className="w-9 h-11 rounded-lg object-cover border border-[#cbd8ea] dark:border-[#2a3447] shrink-0"
                                 />
                                 <div>
-                                  <div className="font-semibold text-[#132030] dark:text-white">
-                                    {rec.full_name}
+                                  <div className="font-semibold text-[#132030] dark:text-white flex items-center gap-1.5 flex-wrap">
+                                    {rec.prefix && (
+                                      <span className="px-1.5 py-0.5 rounded bg-blue-500/10 text-[#2563eb] dark:text-[#60a5fa] text-[10px] font-semibold shrink-0">
+                                        {rec.prefix}
+                                      </span>
+                                    )}
+                                    <span>{rec.full_name}</span>
                                   </div>
                                   <div className="text-[11px] text-[#586c85] dark:text-[#8b9bb4] truncate max-w-[220px]">
                                     {rec.epitaph}
@@ -6929,6 +6942,22 @@ export default function App() {
             </div>
 
             <form onSubmit={handleSaveRecord} className="space-y-3 text-xs">
+              <div>
+                <label className="block font-medium mb-1">Honorific Prefix</label>
+                <CustomDropdown<string>
+                  value={recordForm.prefix}
+                  onChange={val => setRecordForm(prev => ({ ...prev, prefix: val }))}
+                  options={[
+                    { value: '', label: 'None (No Prefix)' },
+                    ...HONORIFIC_PREFIXES.map(p => ({ value: p, label: p }))
+                  ]}
+                  placeholder="Select honorific prefix..."
+                  fullWidth
+                  searchable
+                  size="md"
+                  ariaLabel="Record Honorific Prefix"
+                />
+              </div>
               <div>
                 <label className="block font-medium mb-1">Full Name</label>
                 <input

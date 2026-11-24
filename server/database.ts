@@ -20,6 +20,7 @@ export interface UserAccount {
 export interface DeceasedRecord {
   id: number;
   full_name: string;
+  prefix?: string;
   first_name?: string;
   surname?: string;
   middle_initial?: string;
@@ -59,6 +60,7 @@ export interface OCRTask {
   ocr_engine: string;
   bounding_boxes: OCRBoundingBox[];
   suggested_name: string;
+  prefix?: string;
   first_name?: string;
   surname?: string;
   middle_initial?: string;
@@ -146,6 +148,7 @@ const TABLES: Record<TableName, Record<string, ColumnType>> = {
   deceased_records: {
     id: 'INTEGER',
     full_name: 'TEXT',
+    prefix: 'TEXT',
     first_name: 'TEXT',
     surname: 'TEXT',
     middle_initial: 'TEXT',
@@ -173,6 +176,7 @@ const TABLES: Record<TableName, Record<string, ColumnType>> = {
     ocr_engine: 'TEXT',
     bounding_boxes: 'JSON',
     suggested_name: 'TEXT',
+    prefix: 'TEXT',
     first_name: 'TEXT',
     surname: 'TEXT',
     middle_initial: 'TEXT',
@@ -414,6 +418,16 @@ async function ensureMySqlSchema(pool: Pool): Promise<void> {
         ${colDefs}
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     `);
+    const [existingCols] = await pool.query(
+      `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?`,
+      [MYSQL_CONFIG.database, table]
+    ) as [Array<{ COLUMN_NAME: string }>, unknown];
+    const colSet = new Set(existingCols.map(c => c.COLUMN_NAME));
+    for (const [colName, colType] of Object.entries(columns)) {
+      if (!colSet.has(colName)) {
+        await pool.query(`ALTER TABLE \`${table}\` ADD COLUMN \`${colName}\` ${mySqlColDef(colType)};`);
+      }
+    }
   }
 }
 
