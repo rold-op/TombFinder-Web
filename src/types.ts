@@ -15,6 +15,7 @@ export interface UserAccount {
 export interface DeceasedRecord {
   id: number;
   full_name: string;
+  prefix?: string;
   first_name?: string;
   surname?: string;
   middle_initial?: string;
@@ -55,6 +56,7 @@ export interface OCRTask {
   ocr_engine: string;
   bounding_boxes: OCRBoundingBox[];
   suggested_name: string;
+  prefix?: string;
   first_name?: string;
   surname?: string;
   middle_initial?: string;

@@ -78,13 +78,39 @@ function formatWalkTime(meters: number): string {
   return `~${hours}h ${remMin}m walk`;
 }
 
+const HONORIFIC_PREFIXES = [
+  'Dr.', 'Prof.', 'Assoc. Prof.', 'Asst. Prof.', 'Prof. Em.', 'Prof. Dr.',
+  'Dean', 'Chancellor', 'Provost', 'Rector', 'President', 'Master', 'Matron', 'Sister',
+  'Atty.', 'Adv.', 'Counsel', 'Counsellor',
+  'Engr.', 'Ir.', 'Ing.', 'Dipl.-Ing.', 'Arch.', 'Ar.', 'Capt.', 'Chief Engr.',
+  'Hon.', 'The Hon.', 'Rt. Hon.', 'H.E.', 'Pres.', 'VP', 'PM', 'Sen.', 'Rep.',
+  'Gov.', 'Mayor', 'Vice Mayor', 'Councilor', 'Sec.', 'Amb.', 'Consul',
+  'Judge', 'Justice', 'Chief Justice', 'Magistrate',
+  'Gen.', 'Adm.', 'Col.', 'Maj.', 'Cmdr.', 'Lt.', 'Sgt.', 'Cpl.',
+  'Chief', 'Supt.', 'Insp.', 'Det.',
+  'Rev.', 'Most Rev.', 'Right Rev.', 'Very Rev.', 'Fr.', 'Sr.', 'Br.',
+  'Pastor', 'Imam', 'Sheikh', 'Shaykh', 'Rabbi', 'Cantor', 'Ven.'
+] as const;
+
+const HONORIFIC_PREFIX_MATCHES = [...HONORIFIC_PREFIXES].sort((a, b) => b.length - a.length);
+
 function parseNameComponents(fullName: string) {
-  if (!fullName) return { first_name: '', surname: '', middle_initial: '', suffix: '' };
-  const cleanName = fullName.replace(/^[\+\†\✝\*\#\~\-\_\:\.\,\s"'`]+/, '').trim();
+  if (!fullName) return { prefix: '', first_name: '', surname: '', middle_initial: '', suffix: '' };
+  let cleanName = fullName.replace(/^[\+\†\✝\*\#\~\-\_\:\.\,\s"'`]+/, '').trim();
+  let prefix = '';
+  for (const cand of HONORIFIC_PREFIX_MATCHES) {
+    const escaped = cand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(`^${escaped}(?:\\s+|$)`, 'i');
+    if (re.test(cleanName)) {
+      prefix = cand;
+      cleanName = cleanName.replace(re, '').trim();
+      break;
+    }
+  }
   const suffixes = ['jr', 'jr.', 'sr', 'sr.', 'ii', 'iii', 'iv', 'v'];
-  const tokens = cleanName.split(/\s+/);
-  if (tokens.length === 0) return { first_name: '', surname: '', middle_initial: '', suffix: '' };
-  if (tokens.length === 1) return { first_name: tokens[0], surname: '', middle_initial: '', suffix: '' };
+  const tokens = cleanName.split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return { prefix, first_name: '', surname: '', middle_initial: '', suffix: '' };
+  if (tokens.length === 1) return { prefix, first_name: tokens[0], surname: '', middle_initial: '', suffix: '' };
 
   let suffix = '';
   const lastToken = tokens[tokens.length - 1];
@@ -93,7 +119,7 @@ function parseNameComponents(fullName: string) {
   }
 
   if (tokens.length === 1) {
-    return { first_name: tokens[0], surname: '', middle_initial: '', suffix };
+    return { prefix, first_name: tokens[0], surname: '', middle_initial: '', suffix };
   }
 
   let middle_initial = '';
@@ -106,11 +132,12 @@ function parseNameComponents(fullName: string) {
 
   const first_name = tokens[0];
   const surname = tokens.slice(1).join(' ');
-  return { first_name, surname, middle_initial, suffix };
+  return { prefix, first_name, surname, middle_initial, suffix };
 }
 
-function formatFullName(first?: string, middle?: string, surname?: string, suffix?: string): string {
+function formatFullName(first?: string, middle?: string, surname?: string, suffix?: string, prefix?: string): string {
   const parts: string[] = [];
+  if (prefix?.trim()) parts.push(prefix.trim());
   if (first?.trim()) parts.push(first.trim());
   if (middle?.trim()) parts.push(middle.trim().endsWith('.') ? middle.trim() : `${middle.trim()}.`);
   if (surname?.trim()) parts.push(surname.trim());
@@ -585,6 +612,7 @@ export default function App() {
   const [, setIsScanningOcr] = useState<boolean>(false);
   const [ocrForm, setOcrForm] = useState({
     full_name: '',
+    prefix: '',
     first_name: '',
     surname: '',
     middle_initial: '',
@@ -1039,6 +1067,7 @@ export default function App() {
       const nameParts = parseNameComponents(activeOcrTask.suggested_name || '');
       const newForm = {
         full_name: activeOcrTask.suggested_name || '',
+        prefix: activeOcrTask.prefix || nameParts.prefix || '',
         first_name: activeOcrTask.first_name || nameParts.first_name || '',
         surname: activeOcrTask.surname || nameParts.surname || '',
         middle_initial: activeOcrTask.middle_initial || nameParts.middle_initial || '',
@@ -1169,12 +1198,13 @@ export default function App() {
   const updateOcrField = (field: keyof typeof ocrForm, value: any) => {
     isOcrDirtyRef.current = true;
     const updated = { ...ocrFormRef.current, [field]: value };
-    if (field === 'first_name' || field === 'surname' || field === 'middle_initial' || field === 'suffix') {
+    if (field === 'prefix' || field === 'first_name' || field === 'surname' || field === 'middle_initial' || field === 'suffix') {
       const derived = formatFullName(
         field === 'first_name' ? value : updated.first_name,
         field === 'middle_initial' ? value : updated.middle_initial,
         field === 'surname' ? value : updated.surname,
-        field === 'suffix' ? value : updated.suffix
+        field === 'suffix' ? value : updated.suffix,
+        field === 'prefix' ? value : updated.prefix
       );
       if (derived) {
         updated.full_name = derived;
@@ -1190,6 +1220,7 @@ export default function App() {
             ? {
                 ...t,
                 suggested_name: updated.full_name,
+                prefix: updated.prefix,
                 first_name: updated.first_name,
                 surname: updated.surname,
                 middle_initial: updated.middle_initial,
@@ -1215,6 +1246,7 @@ export default function App() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               suggested_name: updated.full_name,
+              prefix: updated.prefix,
               first_name: updated.first_name,
               surname: updated.surname,
               middle_initial: updated.middle_initial,
@@ -1246,6 +1278,7 @@ export default function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           suggested_name: ocrForm.full_name,
+          prefix: ocrForm.prefix,
           first_name: ocrForm.first_name,
           surname: ocrForm.surname,
           middle_initial: ocrForm.middle_initial,
@@ -1517,7 +1550,7 @@ export default function App() {
     e.preventDefault();
     if (!activeOcrTask) return;
 
-    const derivedName = formatFullName(ocrForm.first_name, ocrForm.middle_initial, ocrForm.surname, ocrForm.suffix) || ocrForm.full_name.trim();
+    const derivedName = formatFullName(ocrForm.first_name, ocrForm.middle_initial, ocrForm.surname, ocrForm.suffix, ocrForm.prefix) || ocrForm.full_name.trim();
     if (!derivedName && !ocrForm.first_name.trim() && !ocrForm.surname.trim()) {
       showNotice('Please enter the deceased person\'s First Name or Surname before publishing.', 'error');
       return;
@@ -1530,6 +1563,7 @@ export default function App() {
       body: JSON.stringify({
         ocr_task_id: activeOcrTask.id,
         full_name: finalName,
+        prefix: ocrForm.prefix.trim(),
         first_name: ocrForm.first_name.trim(),
         surname: ocrForm.surname.trim(),
         middle_initial: ocrForm.middle_initial.trim(),
@@ -4272,6 +4306,26 @@ export default function App() {
 
                     <form onSubmit={handleVerifyAndSaveOcr} className="flex-1 flex flex-col justify-between space-y-3.5">
                       <div className="space-y-3">
+                        {/* Honorific Prefix (Academic & Professional) */}
+                        <div>
+                          <label className="block text-xs font-medium text-[#2c3e55] dark:text-[#cbd5e1] mb-1">
+                            Honorific Prefix (Academic / Professional)
+                          </label>
+                          <CustomDropdown<string>
+                            value={ocrForm.prefix}
+                            onChange={val => updateOcrField('prefix', val)}
+                            options={[
+                              { value: '', label: 'None (No Prefix)' },
+                              ...HONORIFIC_PREFIXES.map(p => ({ value: p, label: p }))
+                            ]}
+                            placeholder="Select honorific prefix..."
+                            fullWidth
+                            searchable
+                            size="md"
+                            ariaLabel="Honorific Prefix"
+                          />
+                        </div>
+
                         {/* Row 1: First Name & Surname */}
                         <div className="grid grid-cols-2 gap-3">
                           <div>
