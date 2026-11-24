@@ -80,16 +80,21 @@ function formatWalkTime(meters: number): string {
 
 const HONORIFIC_PREFIXES = [
   'Dr.', 'Prof.', 'Assoc. Prof.', 'Asst. Prof.', 'Prof. Em.', 'Prof. Dr.',
-  'Dean', 'Chancellor', 'Provost', 'Rector', 'President', 'Master', 'Matron', 'Sister',
+  'Dean', 'Chancellor', 'Provost', 'Rector', 'President',
   'Atty.', 'Adv.', 'Counsel', 'Counsellor',
-  'Engr.', 'Ir.', 'Ing.', 'Dipl.-Ing.', 'Arch.', 'Ar.', 'Capt.', 'Chief Engr.',
-  'Hon.', 'The Hon.', 'Rt. Hon.', 'H.E.', 'Pres.', 'VP', 'PM', 'Sen.', 'Rep.',
-  'Gov.', 'Mayor', 'Vice Mayor', 'Councilor', 'Sec.', 'Amb.', 'Consul',
+  'Engr.', 'Ir.', 'Ing.', 'Dipl.-Ing.', 'Arch.', 'Ar.', 'Capt.', 'Chief Engr.', 'Matron',
+  'Hon.', 'The Hon.', 'Rt. Hon.', 'H.E.', 'Pres.', 'VP', 'PM', 'Sen.', 'Rep.', 'Cong.',
+  'Gov.', 'Vice Gov.', 'Mayor', 'Vice Mayor', 'Sec.', 'Usec.', 'Asec.', 'Dir.', 'Exec. Dir.',
+  'Comm.', 'Amb.', 'Consul', 'BM', 'Councilor', 'Coun.', 'Kon.',
+  'Punong Brgy.', 'Brgy. Capt.', 'Kap.', 'Kgwd.', 'SK Chair',
   'Judge', 'Justice', 'Chief Justice', 'Magistrate',
-  'Gen.', 'Adm.', 'Col.', 'Maj.', 'Cmdr.', 'Lt.', 'Sgt.', 'Cpl.',
-  'Chief', 'Supt.', 'Insp.', 'Det.',
-  'Rev.', 'Most Rev.', 'Right Rev.', 'Very Rev.', 'Fr.', 'Sr.', 'Br.',
-  'Pastor', 'Imam', 'Sheikh', 'Shaykh', 'Rabbi', 'Cantor', 'Ven.'
+  'Rev.', 'Most Rev.', 'Right Rev.', 'Very Rev.', 'Msgr.', 'Fr.', 'Sr.', 'Br.',
+  'Pastor', 'Ptr.', 'Elder', 'Deacon', 'Bishop', 'Archbishop', 'Cardinal', 'Pope',
+  'Imam', 'Sheikh', 'Sheikha', 'Shaykh', 'Mufti', 'Ustadh', 'Ustadha',
+  'Rabbi', 'Cantor', 'Ven.', 'Swami', 'Guru',
+  'MA', 'AM', 'MS', 'MSc', 'SM', 'MAEd', 'MEd', 'MBA', 'MFA', 'MPA', 'MPH', 'MPhil', 'LLM',
+  'PhD', 'EdD', 'DBA', 'JD', 'MD', 'DDS', 'DMD', 'DVM',
+  'CPA', 'LPT', 'RN', 'RMT', 'RPh', 'Esq.', 'PMP'
 ] as const;
 
 const HONORIFIC_PREFIX_MATCHES = [...HONORIFIC_PREFIXES].sort((a, b) => b.length - a.length);
