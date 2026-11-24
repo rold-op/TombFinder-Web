@@ -4788,13 +4788,8 @@ export default function App() {
                               className="w-10 h-12 rounded-lg object-cover border border-[#cbd8ea] dark:border-[#2a3447] shrink-0"
                             />
                             <div className="min-w-0">
-                              <h4 className="font-semibold text-sm text-[#132030] dark:text-white truncate flex items-center gap-1.5">
-                                {rec.prefix && (
-                                  <span className="px-1.5 py-0.5 rounded bg-blue-500/10 text-[#2563eb] dark:text-[#60a5fa] text-[10px] font-semibold shrink-0">
-                                    {rec.prefix}
-                                  </span>
-                                )}
-                                <span className="truncate">{rec.full_name}</span>
+                              <h4 className="font-semibold text-sm text-[#132030] dark:text-white truncate">
+                                {rec.prefix && !rec.full_name?.toLowerCase().startsWith(rec.prefix.toLowerCase()) ? `${rec.prefix} ${rec.full_name}` : rec.full_name}
                               </h4>
                               <p className="text-[11px] text-[#586c85] dark:text-[#8b9bb4] truncate">
                                 {rec.epitaph || 'No inscription epitaph'}
@@ -4878,13 +4873,8 @@ export default function App() {
                                   className="w-9 h-11 rounded-lg object-cover border border-[#cbd8ea] dark:border-[#2a3447] shrink-0"
                                 />
                                 <div>
-                                  <div className="font-semibold text-[#132030] dark:text-white flex items-center gap-1.5 flex-wrap">
-                                    {rec.prefix && (
-                                      <span className="px-1.5 py-0.5 rounded bg-blue-500/10 text-[#2563eb] dark:text-[#60a5fa] text-[10px] font-semibold shrink-0">
-                                        {rec.prefix}
-                                      </span>
-                                    )}
-                                    <span>{rec.full_name}</span>
+                                  <div className="font-semibold text-[#132030] dark:text-white">
+                                    {rec.prefix && !rec.full_name?.toLowerCase().startsWith(rec.prefix.toLowerCase()) ? `${rec.prefix} ${rec.full_name}` : rec.full_name}
                                   </div>
                                   <div className="text-[11px] text-[#586c85] dark:text-[#8b9bb4] truncate max-w-[220px]">
                                     {rec.epitaph}
