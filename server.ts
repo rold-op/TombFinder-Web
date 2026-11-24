@@ -10,6 +10,7 @@ import { warmUpLocalOcr, stopLocalOcr } from './server/localOcr.js';
 import { initDb, loadDb, saveDb } from './server/database.js';
 import { startBackupScheduler } from './server/backup.js';
 import { hashPassword, isPasswordHashed } from './server/security.js';
+import { AVATAR_PRESETS, DEFAULT_USER_AVATAR } from './server/assets.js';
 
 dotenv.config({ path: ['.env.local', '.env'], quiet: true });
 
@@ -54,6 +55,7 @@ async function startServer() {
   try {
     const db = loadDb();
     let changed = false;
+    const presetAvatars = new Set(Object.values(AVATAR_PRESETS));
     for (const u of db.users as any[]) {
       if (typeof u.email === 'string' && u.email.toLowerCase().endsWith('@tombfinder.local')) {
         u.email = u.username || u.email.slice(0, -'@tombfinder.local'.length);
@@ -61,6 +63,10 @@ async function startServer() {
       }
       if (typeof u.password === 'string' && u.password.length > 0 && !isPasswordHashed(u.password)) {
         u.password = hashPassword(u.password);
+        changed = true;
+      }
+      if (!u.avatar_url || String(u.avatar_url).includes('unsplash.com') || (presetAvatars.has(u.avatar_url) && u.avatar_url !== DEFAULT_USER_AVATAR)) {
+        u.avatar_url = DEFAULT_USER_AVATAR;
         changed = true;
       }
     }

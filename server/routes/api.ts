@@ -9,7 +9,7 @@ import {
   getGeminiApiKey,
   setGeminiApiKey
 } from '../ocrService.js';
-import { AVATAR_PRESETS, TOMBSTONE_PHOTOS } from '../assets.js';
+import { AVATAR_PRESETS, DEFAULT_USER_AVATAR, TOMBSTONE_PHOTOS } from '../assets.js';
 import { VSCODE_PROJECT_FILES, generatePythonUnpackerScript } from '../vscodeProjectFiles.js';
 import { getLocalOcrStatus } from '../localOcr.js';
 import { countCachedTiles } from '../mapTiles.js';
@@ -151,7 +151,7 @@ apiRouter.post('/auth/register', (req, res) => {
     email: cleanEmail,
     role: 'Staff',
     password: hashPassword(String(password)),
-    avatar_url: `https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=200`,
+    avatar_url: DEFAULT_USER_AVATAR,
     status: 'Active',
     created_at: new Date().toISOString().split('T')[0],
     last_active: 'Just registered',
@@ -285,7 +285,7 @@ apiRouter.post('/users', (req: AuthenticatedRequest, res, next) => {
     role: userRole,
     department: department || '',
     status: status || 'Active',
-    avatar_url: avatar_url || AVATAR_PRESETS.monu,
+    avatar_url: avatar_url || DEFAULT_USER_AVATAR,
     phone: phone || '',
     last_active: makeCurrentAdmin ? 'Online now' : 'Just created',
     is_current_admin: makeCurrentAdmin,

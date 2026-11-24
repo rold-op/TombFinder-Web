@@ -5,7 +5,16 @@ function svgToDataUri(svgString: string): string {
   return `data:image/svg+xml;utf8,${encodeURIComponent(svgString.trim())}`;
 }
 
+export const DEFAULT_USER_AVATAR = svgToDataUri(`
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+    <rect width="240" height="240" rx="120" fill="#e8eef8"/>
+    <circle cx="120" cy="92" r="38" fill="#64748b"/>
+    <path d="M52 212 C56 158, 184 158, 188 212 Z" fill="#64748b"/>
+  </svg>
+`);
+
 export const AVATAR_PRESETS: Record<string, string> = {
+  default: DEFAULT_USER_AVATAR,
   monu: svgToDataUri(`
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
       <defs>

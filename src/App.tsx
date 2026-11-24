@@ -702,7 +702,7 @@ export default function App() {
         password: '',
         role: 'Staff',
         status: 'Active',
-        avatar_url: avatarPresets.sarah || '',
+        avatar_url: avatarPresets.default || '',
         can_access_web: true,
         can_access_mobile: true
       });
@@ -1827,7 +1827,7 @@ export default function App() {
       password: '',
       role: 'Staff',
       status: 'Active',
-      avatar_url: avatarPresets.sarah || '',
+      avatar_url: avatarPresets.default || '',
       can_access_web: true,
       can_access_mobile: true
     });
@@ -2775,7 +2775,7 @@ export default function App() {
         <div className="flex items-center justify-between gap-1 pt-0.5">
           <div className="flex-1 flex items-center gap-2 px-2 py-1.5 min-w-0">
             <img
-              src={currentAdmin.avatar_url || avatarPresets.monu}
+              src={currentAdmin.avatar_url || avatarPresets.default || ''}
               alt={currentAdmin.name}
               referrerPolicy="no-referrer"
               className="w-5 h-5 rounded-md object-cover shrink-0"
@@ -5164,7 +5164,7 @@ export default function App() {
                             <td className="py-3.5 px-4">
                               <div className="flex items-center gap-3">
                                 <img
-                                  src={u.avatar_url || avatarPresets.monu}
+                                  src={u.avatar_url || avatarPresets.default || ''}
                                   alt={u.name}
                                   referrerPolicy="no-referrer"
                                   className="w-10 h-10 rounded-full object-cover border border-[#cbd8ea] dark:border-[#2a3447]"
@@ -5933,7 +5933,7 @@ export default function App() {
                   </div>
                   <div className="px-2.5 py-1.5 flex items-center gap-2 mb-1">
                     <img
-                      src={currentAdmin.avatar_url || avatarPresets.monu}
+                      src={currentAdmin.avatar_url || avatarPresets.default || ''}
                       alt={currentAdmin.name}
                       className="w-5 h-5 rounded-full object-cover"
                     />
@@ -6225,7 +6225,7 @@ export default function App() {
                   <div className="flex items-center justify-between gap-4 p-4 rounded-xl border border-[#e6e5e3] dark:border-[#333333] bg-[#f7f7f5] dark:bg-[#262626]">
                     <div className="flex items-center gap-3.5">
                       <img
-                        src={currentAdmin.avatar_url || avatarPresets.monu}
+                        src={currentAdmin.avatar_url || avatarPresets.default || ''}
                         alt={currentAdmin.name}
                         referrerPolicy="no-referrer"
                         className="w-12 h-12 rounded-full object-cover border border-[#cbd8ea] dark:border-[#3a3a3a]"
@@ -6792,7 +6792,7 @@ export default function App() {
 
             <div className="flex flex-col items-center gap-3 py-2">
               <img
-                src={avatarDraftUrl || avatarPresets.monu}
+                src={avatarDraftUrl || avatarPresets.default || ''}
                 alt={avatarModalUser.name}
                 referrerPolicy="no-referrer"
                 className="w-24 h-24 rounded-full object-cover border-2 border-[#2563eb] shadow-md"
