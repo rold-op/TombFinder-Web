@@ -1,7 +1,7 @@
 @echo off
 REM ============================================================
 REM  TombFinder - START (works offline)
-REM  Database : data\tombfinder.db  (SQLite)
+REM  Database : MySQL
 REM  OCR      : backend\ocr_worker.py (local PaddleOCR PP-OCRv4 Server)
 REM  Map      : data\map-tiles       (cached OpenStreetMap)
 REM ============================================================
