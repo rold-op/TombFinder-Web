@@ -102,6 +102,49 @@ async function startServer() {
   app.get('/ping', (_req, res) => res.json({ ok: true, status: 'online' }));
   app.get('/health', (_req, res) => res.json({ ok: true, status: 'online' }));
 
+  const resolvePublicBaseUrl = (req: express.Request): string => {
+    const envUrl = process.env.APP_URL?.trim();
+    if (envUrl && /^https?:\/\//i.test(envUrl) && !envUrl.includes('MY_APP_URL')) {
+      return envUrl.replace(/\/+$/, '');
+    }
+    const host = req.get('x-forwarded-host') || req.get('host') || `localhost:${PORT}`;
+    const proto = (req.get('x-forwarded-proto') || req.protocol || 'http').split(',')[0].trim();
+    return `${proto}://${host}`;
+  };
+
+  app.get('/sitemap.xml', (req, res) => {
+    const baseUrl = resolvePublicBaseUrl(req);
+    res.type('application/xml').send(
+      `<?xml version="1.0" encoding="UTF-8"?>\n` +
+        `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
+        `  <url>\n` +
+        `    <loc>${baseUrl}/</loc>\n` +
+        `    <changefreq>weekly</changefreq>\n` +
+        `    <priority>1.0</priority>\n` +
+        `  </url>\n` +
+        `</urlset>\n`
+    );
+  });
+
+  app.get('/robots.txt', (req, res) => {
+    const baseUrl = resolvePublicBaseUrl(req);
+    res.type('text/plain').send(
+      `User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${baseUrl}/sitemap.xml\n`
+    );
+  });
+
+  app.get('/downloads/TombFinder-Mobile.apk', (_req, res, next) => {
+    const prodApk = path.join(process.cwd(), 'dist', 'downloads', 'TombFinder-Mobile.apk');
+    const publicApk = path.join(process.cwd(), 'public', 'downloads', 'TombFinder-Mobile.apk');
+    const apkPath = fs.existsSync(prodApk) ? prodApk : publicApk;
+    if (!fs.existsSync(apkPath)) {
+      next();
+      return;
+    }
+    res.setHeader('Content-Type', 'application/vnd.android.package-archive');
+    res.download(apkPath, 'TombFinder-Mobile.apk');
+  });
+
   // Serve uploaded images statically from disk with CORS support
   const uploadsDir = path.join(process.cwd(), 'data', 'uploads');
   fs.mkdirSync(path.join(uploadsDir, 'tombstones'), { recursive: true });

@@ -10,6 +10,7 @@ coverage/
 # Local data, builds and artifacts
 /data/
 *.apk
+!public/downloads/*.apk
 verify-*.png
 mobile-*.png
 *.db

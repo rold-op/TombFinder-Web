@@ -2707,6 +2707,19 @@ export default function App() {
               <span>Account registration is restricted to authorized Super Administrators.</span>
             </div>
           )}
+
+          {/* Mobile APK Download */}
+          <div className="mt-5 w-full pt-5 border-t border-[#e9e8e4] dark:border-[#2f2f2f]">
+            <a
+              href="/downloads/TombFinder-Mobile.apk"
+              download="TombFinder-Mobile.apk"
+              className="w-full py-2.5 px-3 rounded-lg border border-[#d3d1cb] dark:border-[#373737] bg-white dark:bg-[#202020] hover:bg-[#f7f6f3] dark:hover:bg-[#2a2a2a] text-[#37352f] dark:text-white font-medium text-xs flex items-center justify-center gap-2 shadow-2xs transition-colors"
+            >
+              <Smartphone className="w-3.5 h-3.5 text-[#2383e2]" />
+              <span>Download Mobile App (APK)</span>
+              <Download className="w-3.5 h-3.5 text-[#9b9a97]" />
+            </a>
+          </div>
         </div>
 
         {/* Bottom Terms & Privacy Footer */}
