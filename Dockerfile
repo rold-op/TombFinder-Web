@@ -23,7 +23,7 @@ RUN pip install --no-cache-dir --upgrade pip \
   && pip install --no-cache-dir -r backend/requirements.txt
 
 COPY backend ./backend
-RUN python3 backend/setup_ocr_models.py || true
+RUN python3 backend/setup_ocr_models.py
 
 # Install Node.js dependencies and build frontend fallback
 COPY package.json package-lock.json ./

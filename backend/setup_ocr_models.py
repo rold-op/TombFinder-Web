@@ -9,6 +9,7 @@ import shutil
 import sys
 import tarfile
 import tempfile
+import time
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -20,27 +21,53 @@ REC_SERVER_URL = "https://paddleocr.bj.bcebos.com/PP-OCRv4/chinese/ch_PP-OCRv4_r
 CLS_URL = "https://paddleocr.bj.bcebos.com/dygraph_v2.0/ch/ch_ppocr_mobile_v2.0_cls_infer.tar"
 
 
-def download_with_progress(url, dest_path):
+def download_with_progress(url, dest_path, max_retries=6):
     print(f"Downloading {url} ...")
-    headers = {"User-Agent": "Mozilla/5.0"}
-    req = urllib.request.Request(url, headers=headers)
-    with urllib.request.urlopen(req) as response, open(dest_path, "wb") as out_file:
-        total_size = int(response.headers.get("Content-Length", 0))
-        downloaded = 0
-        chunk_size = 1024 * 512
-        while True:
-            chunk = response.read(chunk_size)
-            if not chunk:
-                break
-            out_file.write(chunk)
-            downloaded += len(chunk)
-            if total_size > 0:
-                percent = (downloaded / total_size) * 100
-                mb = downloaded / (1024 * 1024)
-                total_mb = total_size / (1024 * 1024)
-                sys.stdout.write(f"\r  Progress: {mb:.1f}MB / {total_mb:.1f}MB ({percent:.1f}%)")
-                sys.stdout.flush()
-    print("\n  Download complete.")
+    last_err = None
+    for attempt in range(1, max_retries + 1):
+        try:
+            existing = os.path.getsize(dest_path) if os.path.exists(dest_path) else 0
+            headers = {"User-Agent": "Mozilla/5.0"}
+            if existing > 0:
+                headers["Range"] = f"bytes={existing}-"
+            req = urllib.request.Request(url, headers=headers)
+            with urllib.request.urlopen(req, timeout=60) as response:
+                status = getattr(response, "status", 200)
+                if status == 206 and existing > 0:
+                    mode = "ab"
+                    downloaded = existing
+                    content_range = response.headers.get("Content-Range", "")
+                    total_size = int(content_range.split("/")[-1]) if "/" in content_range else 0
+                else:
+                    mode = "wb"
+                    downloaded = 0
+                    total_size = int(response.headers.get("Content-Length", 0))
+
+                chunk_size = 1024 * 512
+                with open(dest_path, mode) as out_file:
+                    while True:
+                        chunk = response.read(chunk_size)
+                        if not chunk:
+                            break
+                        out_file.write(chunk)
+                        downloaded += len(chunk)
+                        if total_size > 0:
+                            percent = (downloaded / total_size) * 100
+                            mb = downloaded / (1024 * 1024)
+                            total_mb = total_size / (1024 * 1024)
+                            sys.stdout.write(f"\r  Progress: {mb:.1f}MB / {total_mb:.1f}MB ({percent:.1f}%)")
+                            sys.stdout.flush()
+
+            if total_size > 0 and downloaded < total_size:
+                raise IOError(f"Incomplete download: got {downloaded} of {total_size} bytes")
+            print("\n  Download complete.")
+            return
+        except Exception as err:
+            last_err = err
+            print(f"\n  Attempt {attempt}/{max_retries} failed: {err}")
+            if attempt < max_retries:
+                time.sleep(min(2 ** attempt, 20))
+    raise RuntimeError(f"Failed to download {url} after {max_retries} attempts: {last_err}")
 
 
 def extract_tar_to_subfolder(tar_path, target_subfolder):
@@ -79,8 +106,18 @@ def main():
     os.makedirs(MODELS_DIR, exist_ok=True)
 
     det_ok = os.path.exists(os.path.join(MODELS_DIR, "det", "inference.pdmodel"))
-    rec_ok = os.path.exists(os.path.join(MODELS_DIR, "rec", "inference.pdmodel"))
-    cls_ok = os.path.exists(os.path.join(MODELS_DIR, "cls", "inference.pdmodel"))
+    rec_params = os.path.join(MODELS_DIR, "rec", "inference.pdiparams")
+    rec_ok = (
+        os.path.exists(os.path.join(MODELS_DIR, "rec", "inference.pdmodel"))
+        and os.path.exists(rec_params)
+        and os.path.getsize(rec_params) > 100 * 1024
+    )
+    cls_params = os.path.join(MODELS_DIR, "cls", "inference.pdiparams")
+    cls_ok = (
+        os.path.exists(os.path.join(MODELS_DIR, "cls", "inference.pdmodel"))
+        and os.path.exists(cls_params)
+        and os.path.getsize(cls_params) > 100 * 1024
+    )
 
     # Check if existing det is server model (> 50MB params)
     det_params = os.path.join(MODELS_DIR, "det", "inference.pdiparams")
