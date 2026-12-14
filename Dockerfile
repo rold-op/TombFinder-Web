@@ -31,6 +31,7 @@ RUN npm ci
 
 COPY . .
 RUN npm run build
+RUN cd /app/backend && printf '{"id":1,"type":"ping"}\n' | python3 -u ocr_worker.py
 
 RUN mkdir -p /app/data/uploads/tombstones /app/backups
 

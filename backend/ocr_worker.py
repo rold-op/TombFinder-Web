@@ -127,7 +127,10 @@ def main():
         engine = build_engine()
         tier = get_model_tier()
     except Exception as exc:  # paddle not installed / models missing offline
-        send({"type": "init", "ok": False, "error": f"{type(exc).__name__}: {exc}"})
+        tb = traceback.format_exc()
+        sys.stderr.write(tb + "\n")
+        sys.stderr.flush()
+        send({"type": "init", "ok": False, "error": f"{type(exc).__name__}: {exc} | {tb.strip().splitlines()[-3:]}"})
         return 1
 
     send({"type": "init", "ok": True, "tier": tier, "model": "PP-OCRv4-Server" if tier == "server" else "PP-OCR-Mobile"})
