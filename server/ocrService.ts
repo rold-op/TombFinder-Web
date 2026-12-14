@@ -5,6 +5,65 @@ import { runLocalOcr, LocalOcrResult } from './localOcr.js';
 
 let runtimeGeminiApiKey = process.env.GEMINI_API_KEY || '';
 
+const NVIDIA_PADDLEOCR_URL =
+  process.env.NVIDIA_PADDLEOCR_URL || 'https://ai.api.nvidia.com/v1/cv/baidu/paddleocr';
+
+export function getNvidiaApiKey(): string {
+  return (process.env.NVIDIA_API_KEY || process.env.NVAPI_KEY || '').trim();
+}
+
+async function runNvidiaPaddleOcr(imageDataUrl: string): Promise<LocalOcrResult | null> {
+  const apiKey = getNvidiaApiKey();
+  if (!apiKey) return null;
+
+  const res = await fetch(NVIDIA_PADDLEOCR_URL, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+      Accept: 'application/json'
+    },
+    body: JSON.stringify({
+      input: [
+        {
+          type: 'image_url',
+          url: imageDataUrl
+        }
+      ]
+    }),
+    signal: AbortSignal.timeout(45_000)
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`NVIDIA PaddleOCR API HTTP ${res.status}: ${errText.slice(0, 300)}`);
+  }
+
+  const json = (await res.json()) as {
+    data?: Array<{
+      text_detections?: Array<{
+        text_prediction?: { text?: string; confidence?: number };
+        bounding_box?: { points?: Array<{ x: number; y: number }> };
+      }>;
+    }>;
+  };
+
+  const detections = json?.data?.[0]?.text_detections ?? [];
+  if (!detections.length) return { width: 100, height: 100, lines: [] };
+
+  const lines = detections
+    .map(d => {
+      const text = (d.text_prediction?.text || '').trim();
+      const conf = Number(d.text_prediction?.confidence ?? 0.9);
+      const pts = d.bounding_box?.points ?? [];
+      const box = pts.map(p => [Number(p.x) * 100, Number(p.y) * 100]);
+      return { text, conf, box };
+    })
+    .filter(l => l.text.length > 0 && l.box.length >= 2);
+
+  return { width: 100, height: 100, lines };
+}
+
 export function setGeminiApiKey(key: string) {
   runtimeGeminiApiKey = key.trim();
   process.env.GEMINI_API_KEY = key.trim();
@@ -470,7 +529,25 @@ export async function analyzeTombstoneImageWithPaddleAndAI(
   if (isOnline) {
     console.log('[TombFinder OCR] Internet connection detected. Running in Online OCR mode (Default).');
 
-    // Attempt Online AI Vision recognition if API key is present
+    // 1a) Attempt NVIDIA NIM Baidu PaddleOCR API if NVIDIA_API_KEY is configured
+    const nvidiaKey = getNvidiaApiKey();
+    if (isRasterImage && nvidiaKey) {
+      try {
+        const nimResult = await runNvidiaPaddleOcr(imageDataUrl!);
+        if (nimResult && nimResult.lines.length > 0) {
+          const nimParsed = fromLocalOcr(nimResult);
+          if (nimParsed) {
+            nimParsed.ocr_engine = 'NVIDIA NIM PaddleOCR (Cloud API)';
+            return nimParsed;
+          }
+        }
+        console.warn('[TombFinder OCR] NVIDIA NIM PaddleOCR returned no text in the image.');
+      } catch (e) {
+        console.warn('[TombFinder OCR] NVIDIA NIM PaddleOCR failed, trying fallback:', e instanceof Error ? e.message : e);
+      }
+    }
+
+    // 1b) Attempt Online AI Vision recognition if Gemini API key is present
     if (isRasterImage && apiKey && apiKey !== 'MY_GEMINI_API_KEY') {
       try {
         const ai = new GoogleGenAI({
