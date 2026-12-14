@@ -1,6 +1,5 @@
 import fs from 'fs';
 import path from 'path';
-import { DatabaseSync } from 'node:sqlite';
 import mysql, { Pool } from 'mysql2/promise';
 
 export interface UserAccount {
@@ -117,16 +116,34 @@ export interface DatabaseSchema {
 
 // ==================== DATABASE CONFIGURATION ====================
 const DATA_DIR = path.join(process.cwd(), 'data');
-const SQLITE_FILE = path.join(DATA_DIR, 'tombfinder.db');
 const LEGACY_JSON_FILE = path.join(DATA_DIR, 'tombfinder_db.json');
 
-const MYSQL_CONFIG = {
-  host: process.env.MYSQL_HOST || '127.0.0.1',
-  port: Number(process.env.MYSQL_PORT) || 3306,
-  user: process.env.MYSQL_USER || 'root',
-  password: process.env.MYSQL_PASSWORD || 'admin',
-  database: process.env.MYSQL_DATABASE || 'tombfinder'
-};
+function resolveMySqlConfig() {
+  const urlStr = process.env.MYSQL_URL || process.env.DATABASE_URL;
+  if (urlStr && /^mysql:\/\//i.test(urlStr)) {
+    try {
+      const u = new URL(urlStr);
+      return {
+        host: u.hostname || '127.0.0.1',
+        port: Number(u.port) || 3306,
+        user: decodeURIComponent(u.username || 'root'),
+        password: decodeURIComponent(u.password || ''),
+        database: u.pathname.replace(/^\//, '') || 'tombfinder'
+      };
+    } catch {
+      // fall through to discrete env vars
+    }
+  }
+  return {
+    host: process.env.MYSQL_HOST || process.env.MYSQLHOST || '127.0.0.1',
+    port: Number(process.env.MYSQL_PORT || process.env.MYSQLPORT) || 3306,
+    user: process.env.MYSQL_USER || process.env.MYSQLUSER || 'root',
+    password: process.env.MYSQL_PASSWORD ?? process.env.MYSQLPASSWORD ?? 'admin',
+    database: process.env.MYSQL_DATABASE || process.env.MYSQLDATABASE || 'tombfinder'
+  };
+}
+
+const MYSQL_CONFIG = resolveMySqlConfig();
 
 type ColumnType = 'INTEGER' | 'REAL' | 'TEXT' | 'BOOL' | 'JSON';
 type TableName = keyof DatabaseSchema;
@@ -247,12 +264,6 @@ function mySqlColDef(type: ColumnType): string {
   }
 }
 
-function sqliteColDef(t: ColumnType): string {
-  if (t === 'BOOL') return 'INTEGER';
-  if (t === 'JSON') return 'TEXT';
-  return t;
-}
-
 function formatSqlTimestamp(value: unknown): string {
   if (!value) return new Date().toISOString().replace('T', ' ').slice(0, 19);
   try {
@@ -305,98 +316,7 @@ function fromSqlRow(row: Record<string, unknown>, columns: Record<string, Column
 // Global active in-memory cache and connection handles
 let cachedDb: DatabaseSchema | null = null;
 let mysqlPool: Pool | null = null;
-let sqliteConn: DatabaseSync | null = null;
 let isUsingMySql = false;
-
-// ==================== SQLITE ADAPTER (Offline fallback & backup) ====================
-function getSqliteConnection(): DatabaseSync {
-  if (sqliteConn) return sqliteConn;
-
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-  const isNewFile = !fs.existsSync(SQLITE_FILE);
-  const db = new DatabaseSync(SQLITE_FILE);
-  db.exec('PRAGMA journal_mode = WAL;');
-  db.exec('PRAGMA synchronous = NORMAL;');
-  db.exec('DROP TABLE IF EXISTS "disease_image_cases"; DROP TABLE IF EXISTS "diseases_master";');
-
-  for (const table of TABLE_NAMES) {
-    const cols = Object.entries(TABLES[table])
-      .map(([name, type]) => `"${name}" ${sqliteColDef(type)}`)
-      .join(', ');
-    db.exec(`CREATE TABLE IF NOT EXISTS "${table}" (_ord INTEGER PRIMARY KEY, ${cols});`);
-
-    const existing = new Set(
-      (db.prepare(`PRAGMA table_info("${table}")`).all() as Array<{ name: string }>).map(c => c.name)
-    );
-    for (const [name, type] of Object.entries(TABLES[table])) {
-      if (!existing.has(name)) {
-        db.exec(`ALTER TABLE "${table}" ADD COLUMN "${name}" ${sqliteColDef(type)};`);
-      }
-    }
-  }
-
-  sqliteConn = db;
-
-  if (isNewFile && fs.existsSync(LEGACY_JSON_FILE)) {
-    try {
-      const legacy = JSON.parse(fs.readFileSync(LEGACY_JSON_FILE, 'utf-8')) as Partial<DatabaseSchema>;
-      const merged = { ...emptyDb(), ...legacy };
-      const hasData = TABLE_NAMES.some(t => (merged[t] as unknown[]).length > 0);
-      if (hasData) {
-        writeAllSqlite(db, merged);
-      }
-    } catch (e) {
-      console.warn('[TombFinder DB] Could not migrate legacy JSON database:', e);
-    }
-  }
-
-  return db;
-}
-
-function writeAllSqlite(db: DatabaseSync, data: DatabaseSchema): void {
-  db.exec('BEGIN');
-  try {
-    for (const table of TABLE_NAMES) {
-      const columns = TABLES[table];
-      const names = Object.keys(columns);
-      db.exec(`DELETE FROM "${table}";`);
-      const insert = db.prepare(
-        `INSERT INTO "${table}" (_ord, ${names.map(n => `"${n}"`).join(', ')}) VALUES (?, ${names.map(() => '?').join(', ')})`
-      );
-      const rows = (data[table] || []) as unknown as Array<Record<string, unknown>>;
-      rows.forEach((row, index) => {
-        insert.run(index, ...names.map(n => toSqlValue(row[n], columns[n], n)));
-      });
-    }
-    db.exec('COMMIT');
-  } catch (e) {
-    db.exec('ROLLBACK');
-    throw e;
-  }
-}
-
-function loadFromSqlite(): DatabaseSchema {
-  const db = getSqliteConnection();
-  const result = emptyDb() as unknown as Record<TableName, unknown[]>;
-  for (const table of TABLE_NAMES) {
-    const rows = db.prepare(`SELECT * FROM "${table}" ORDER BY _ord ASC`).all() as Array<Record<string, unknown>>;
-    result[table] = rows.map(r => {
-      const item = fromSqlRow(r, TABLES[table]);
-      if (table === 'users') {
-        const user = item as unknown as UserAccount;
-        const isDenied = (val: unknown) => val === false || val === 0 || val === '0' || val === 'false';
-        user.can_access_web = !isDenied(user.can_access_web);
-        user.can_access_mobile = !isDenied(user.can_access_mobile);
-      }
-      return item;
-    });
-  }
-
-  const typedResult = result as unknown as DatabaseSchema;
-  return typedResult;
-}
 
 // ==================== MYSQL ADAPTER (Primary Storage) ====================
 async function ensureMySqlSchema(pool: Pool): Promise<void> {
@@ -489,8 +409,8 @@ async function persistToMySql(pool: Pool, data: DatabaseSchema): Promise<void> {
 
 // ==================== INITIALIZATION & PUBLIC API ====================
 export async function initDb(): Promise<DatabaseSchema> {
+  console.log(`[TombFinder DB] Connecting to MySQL at ${MYSQL_CONFIG.host}:${MYSQL_CONFIG.port} (database: ${MYSQL_CONFIG.database}) ...`);
   try {
-    console.log(`[TombFinder DB] Connecting to MySQL at ${MYSQL_CONFIG.host}:${MYSQL_CONFIG.port} ...`);
     const rootConn = await mysql.createConnection({
       host: MYSQL_CONFIG.host,
       port: MYSQL_CONFIG.port,
@@ -499,59 +419,57 @@ export async function initDb(): Promise<DatabaseSchema> {
     });
     await rootConn.query(`CREATE DATABASE IF NOT EXISTS \`${MYSQL_CONFIG.database}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;`);
     await rootConn.end();
-
-    mysqlPool = mysql.createPool({
-      ...MYSQL_CONFIG,
-      waitForConnections: true,
-      connectionLimit: 10,
-      queueLimit: 0
-    });
-
-    await ensureMySqlSchema(mysqlPool);
-
-    // Check if MySQL has existing records; if empty, migrate from SQLite
-    const [userRows] = await mysqlPool.query('SELECT count(*) as count FROM users') as [Array<{ count: number }>, unknown];
-    if (userRows[0]?.count === 0 && fs.existsSync(SQLITE_FILE)) {
-      console.log('[TombFinder DB] MySQL is empty. Migrating existing SQLite data into MySQL...');
-      const sqliteData = loadFromSqlite();
-      await persistToMySql(mysqlPool, sqliteData);
-      console.log('[TombFinder DB] Initial SQLite migration into MySQL finished.');
-    }
-
-    cachedDb = await loadFromMySql(mysqlPool);
-    isUsingMySql = true;
-    console.log(`[TombFinder DB] MySQL database ready (host: ${MYSQL_CONFIG.host}, database: ${MYSQL_CONFIG.database})`);
-    return cachedDb;
   } catch (err: any) {
-    console.warn(`[TombFinder DB] MySQL connection unavailable (${err.message}). Falling back to SQLite engine.`);
-    cachedDb = loadFromSqlite();
-    isUsingMySql = false;
-    return cachedDb;
+    // Non-root managed MySQL users may lack CREATE DATABASE privilege even when the target DB already exists
+    console.warn(`[TombFinder DB] Skipping CREATE DATABASE check (${err.message}); connecting directly to ${MYSQL_CONFIG.database}.`);
   }
+
+  mysqlPool = mysql.createPool({
+    ...MYSQL_CONFIG,
+    waitForConnections: true,
+    connectionLimit: 10,
+    queueLimit: 0
+  });
+
+  await ensureMySqlSchema(mysqlPool);
+
+  // If MySQL is empty and a legacy JSON snapshot exists, seed from it
+  const [userRows] = await mysqlPool.query('SELECT count(*) as count FROM users') as [Array<{ count: number }>, unknown];
+  if (userRows[0]?.count === 0 && fs.existsSync(LEGACY_JSON_FILE)) {
+    try {
+      const legacy = JSON.parse(fs.readFileSync(LEGACY_JSON_FILE, 'utf-8')) as Partial<DatabaseSchema>;
+      const merged = { ...emptyDb(), ...legacy };
+      const hasData = TABLE_NAMES.some(t => (merged[t] as unknown[]).length > 0);
+      if (hasData) {
+        console.log('[TombFinder DB] Seeding empty MySQL database from legacy JSON snapshot...');
+        await persistToMySql(mysqlPool, merged);
+      }
+    } catch (e) {
+      console.warn('[TombFinder DB] Could not seed from legacy JSON database:', e);
+    }
+  }
+
+  cachedDb = await loadFromMySql(mysqlPool);
+  isUsingMySql = true;
+  console.log(`[TombFinder DB] MySQL database ready (host: ${MYSQL_CONFIG.host}, database: ${MYSQL_CONFIG.database})`);
+  return cachedDb;
 }
 
 export function loadDb(): DatabaseSchema {
   if (cachedDb) return cachedDb;
-  // If called before initDb completes, load from SQLite or initialize cache
-  cachedDb = loadFromSqlite();
+  cachedDb = emptyDb();
   return cachedDb;
 }
 
 export function saveDb(data: DatabaseSchema): void {
   cachedDb = { ...emptyDb(), ...data };
 
-  // Asynchronously persist to MySQL if active
   if (isUsingMySql && mysqlPool) {
     persistToMySql(mysqlPool, cachedDb).catch(err => {
       console.error('[TombFinder DB] MySQL persist error:', err);
     });
-  }
-
-  // Also maintain SQLite offline backup
-  try {
-    writeAllSqlite(getSqliteConnection(), cachedDb);
-  } catch (err) {
-    console.error('[TombFinder DB] SQLite backup error:', err);
+  } else {
+    console.warn('[TombFinder DB] saveDb called before MySQL connection was initialized.');
   }
 }
 

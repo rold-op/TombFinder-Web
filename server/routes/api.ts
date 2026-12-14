@@ -1,7 +1,7 @@
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
-import { loadDb, saveDb, appendAuditLog, DeceasedRecord, UserAccount } from '../database.js';
+import { loadDb, saveDb, appendAuditLog, isMySqlConnected, DeceasedRecord, UserAccount } from '../database.js';
 import {
   analyzeTombstoneImageWithPaddleAndAI,
   parseTombstoneHeuristics,
@@ -1430,7 +1430,9 @@ const sendSystemStatus = async (_req: any, res: any) => {
     ok: true,
     status: 'online',
     internet_connected: isOnline,
-    database: 'SQLite (data/tombfinder.db)',
+    database: isMySqlConnected()
+      ? `MySQL (${process.env.MYSQL_DATABASE || process.env.MYSQLDATABASE || 'tombfinder'})`
+      : 'MySQL (disconnected)',
     ocr_default_mode: 'online',
     ocr_current_mode: isOnline ? 'online' : 'offline',
     ocr_engine: isOnline

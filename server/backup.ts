@@ -39,24 +39,16 @@ function pruneOld(base: string) {
   }
 }
 
-/** Creates a full backup: JSON snapshot of every table + SQLite copy + uploaded images. */
+/** Creates a full backup: JSON snapshot of every MySQL table + uploaded images. */
 export function runBackup(reason = 'manual'): BackupInfo {
   const name = `backup_${stamp()}`;
   const dest = path.join(BACKUP_DIR, name);
   fs.mkdirSync(dest, { recursive: true });
 
-  // 1. Authoritative snapshot of all tables (works regardless of MySQL/SQLite engine)
+  // 1. Authoritative snapshot of all tables from MySQL
   fs.writeFileSync(path.join(dest, 'database.json'), JSON.stringify(loadDb(), null, 2), 'utf8');
 
-  // 2. Raw SQLite file (+ WAL sidecars)
-  for (const f of ['tombfinder.db', 'tombfinder.db-wal', 'tombfinder.db-shm']) {
-    const src = path.join(DATA_DIR, f);
-    if (fs.existsSync(src)) {
-      try { fs.copyFileSync(src, path.join(dest, f)); } catch { /* file locked, JSON snapshot still covers it */ }
-    }
-  }
-
-  // 3. Uploaded tombstone photos
+  // 2. Uploaded tombstone photos
   const uploads = path.join(DATA_DIR, 'uploads');
   if (fs.existsSync(uploads)) fs.cpSync(uploads, path.join(dest, 'uploads'), { recursive: true });
 
