@@ -59,6 +59,7 @@ import { CustomDropdown } from './CustomDropdown';
 import { PHILIPPINE_PROVINCES, getCitiesAndMunicipalities } from './data/philippineLocations';
 import exifr from 'exifr';
 import { broadcastActivityMutation, subscribeToActivitySync } from './utils/systemSync';
+import { resolveApiUrl } from './utils/api';
 
 type NavTab = 'dashboard' | 'ocr' | 'records' | 'map' | 'team' | 'reports' | 'settings';
 type ThemePreference = 'light' | 'dark' | 'system';
@@ -3606,7 +3607,7 @@ export default function App() {
                               <div className="flex items-center justify-between gap-2">
                                 <div className="flex items-center gap-2.5 min-w-0">
                                   <img
-                                    src={task.image_url}
+                                    src={resolveApiUrl(task.image_url)}
                                     alt={task.suggested_name}
                                     referrerPolicy="no-referrer"
                                     className="w-10 h-10 rounded-lg object-cover border border-[#cbd8ea] dark:border-[#2a3447] shrink-0"
@@ -3661,7 +3662,7 @@ export default function App() {
                                     <div className="flex items-center gap-3 min-w-0">
                                       <div className="w-10 h-10 rounded-lg overflow-hidden border border-[#cbd8ea] dark:border-[#2a3447] shrink-0 bg-[#e3ecf7] dark:bg-[#1c2433] shadow-xs">
                                         <img
-                                          src={task.image_url}
+                                          src={resolveApiUrl(task.image_url)}
                                           alt={task.suggested_name}
                                           referrerPolicy="no-referrer"
                                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
@@ -4068,7 +4069,7 @@ export default function App() {
                       <div className="flex-1 overflow-y-auto custom-scroll pr-1 py-4 space-y-4">
                         <div className="relative rounded-xl overflow-hidden border border-[#cbd8ea] dark:border-[#2a3447] bg-[#f5f8fc] dark:bg-[#101520] max-h-60 flex items-center justify-center">
                           <img
-                            src={drawerOcrTask.image_url}
+                            src={resolveApiUrl(drawerOcrTask.image_url)}
                             alt={drawerOcrTask.suggested_name}
                             referrerPolicy="no-referrer"
                             className="w-full h-56 object-contain"
@@ -4253,7 +4254,7 @@ export default function App() {
                         }}
                       >
                         <img
-                          src={activeOcrTask.image_url}
+                          src={resolveApiUrl(activeOcrTask.image_url)}
                           alt={activeOcrTask.filename}
                           referrerPolicy="no-referrer"
                           draggable={false}
@@ -4680,7 +4681,7 @@ export default function App() {
                           >
                             <div className="flex items-center gap-3.5 min-w-0">
                               <img
-                                src={item.image_url}
+                                src={resolveApiUrl(item.image_url)}
                                 alt={item.suggested_name}
                                 referrerPolicy="no-referrer"
                                 className="w-11 h-11 rounded-lg object-cover border border-[#cbd8ea] dark:border-[#2a3447] shrink-0"
@@ -4851,7 +4852,7 @@ export default function App() {
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex items-center gap-3 min-w-0">
                             <img
-                              src={rec.tombstone_image_url}
+                              src={resolveApiUrl(rec.tombstone_image_url)}
                               alt={rec.full_name}
                               referrerPolicy="no-referrer"
                               className="w-10 h-12 rounded-lg object-cover border border-[#cbd8ea] dark:border-[#2a3447] shrink-0"
@@ -4943,7 +4944,7 @@ export default function App() {
                             <td className="py-3.5 px-4 align-middle">
                               <div className="flex items-center gap-3">
                                 <img
-                                  src={rec.tombstone_image_url}
+                                  src={resolveApiUrl(rec.tombstone_image_url)}
                                   alt={rec.full_name}
                                   referrerPolicy="no-referrer"
                                   className="w-9 h-11 rounded-lg object-cover border border-[#cbd8ea] dark:border-[#2a3447] shrink-0"
@@ -7016,7 +7017,7 @@ export default function App() {
               <div className="px-6 py-4 border-b border-[#dde7f4] dark:border-[#222b3b] bg-[#f5f8fc] dark:bg-[#101520] flex items-center justify-between gap-4 shrink-0">
                 <div className="flex items-center gap-3 min-w-0">
                   <img
-                    src={detailRecord.tombstone_image_url}
+                    src={resolveApiUrl(detailRecord.tombstone_image_url)}
                     alt={displayName}
                     referrerPolicy="no-referrer"
                     className="w-10 h-12 rounded-lg object-cover border border-[#cbd8ea] dark:border-[#2a3447] shrink-0"
@@ -7072,7 +7073,7 @@ export default function App() {
                 <div className="lg:col-span-5 space-y-4">
                   <div className="rounded-xl overflow-hidden border border-[#dde7f4] dark:border-[#232c3d] bg-[#f5f8fc] dark:bg-[#101520] aspect-[4/3] flex items-center justify-center">
                     <img
-                      src={detailRecord.tombstone_image_url}
+                      src={resolveApiUrl(detailRecord.tombstone_image_url)}
                       alt={displayName}
                       referrerPolicy="no-referrer"
                       className="w-full h-full object-contain"

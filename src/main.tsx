@@ -12,27 +12,32 @@ import '@fontsource/geist-mono/700.css';
 import App from './App.tsx';
 import './index.css';
 import { setupAutoCapitalize } from './utils/capitalizeInput';
+import { API_BASE_URL } from './utils/api';
 
 // Enforce text fields starting at capital letter across all inputs
 setupAutoCapitalize();
 
-// Automatically attach Bearer auth token to same-origin /api/ requests
+// Automatically attach Bearer auth token to /api/ requests and support split-cloud VITE_API_BASE_URL
 if (typeof window !== 'undefined') {
   const origFetch = window.fetch.bind(window);
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    const rawUrl = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    const isBackendPath =
+      rawUrl.startsWith('/api/') || rawUrl.startsWith('/uploads/') || rawUrl.startsWith('/tiles/');
+    const targetInput =
+      API_BASE_URL && isBackendPath && typeof input === 'string' ? `${API_BASE_URL}${rawUrl}` : input;
     const token = localStorage.getItem('tf_auth_token');
     let res: Response;
-    if (token && url.startsWith('/api/')) {
+    if (token && rawUrl.startsWith('/api/')) {
       const headers = new Headers(init?.headers || (input instanceof Request ? input.headers : undefined));
       if (!headers.has('Authorization')) {
         headers.set('Authorization', `Bearer ${token}`);
       }
-      res = await origFetch(input, { ...init, headers });
+      res = await origFetch(targetInput, { ...init, headers });
     } else {
-      res = await origFetch(input, init);
+      res = await origFetch(targetInput, init);
     }
-    if (res.status === 401 && url.startsWith('/api/') && !url.startsWith('/api/auth/')) {
+    if (res.status === 401 && rawUrl.startsWith('/api/') && !rawUrl.startsWith('/api/auth/')) {
       window.dispatchEvent(new Event('tf:auth-expired'));
     }
     return res;

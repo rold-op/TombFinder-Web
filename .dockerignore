@@ -1,0 +1,12 @@
+node_modules
+dist
+backend/venv
+.git
+.env
+.env.local
+data
+backups
+*.bat
+.playwright-cli
+.agents
+.claude
