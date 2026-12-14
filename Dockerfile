@@ -20,7 +20,9 @@ WORKDIR /app
 # Install Python OCR dependencies and pre-download PP-OCRv4 models into the image
 COPY backend/requirements.txt ./backend/requirements.txt
 RUN pip install --no-cache-dir --upgrade pip \
-  && pip install --no-cache-dir -r backend/requirements.txt
+  && pip install --no-cache-dir -r backend/requirements.txt \
+  && pip install --no-cache-dir --force-reinstall pyclipper \
+  && python3 -c "import pyclipper, paddleocr; print('PaddleOCR imports OK')"
 
 COPY backend ./backend
 RUN python3 backend/setup_ocr_models.py
