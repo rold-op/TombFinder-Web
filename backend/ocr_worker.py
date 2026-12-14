@@ -17,6 +17,8 @@ import json
 import os
 import sys
 import traceback
+import zlib  # noqa: F401 - must load before paddle/libpaddle
+import pyclipper  # noqa: F401 - must load before paddleocr/paddle
 
 PREFIX = "@@TF@@"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))

@@ -33,9 +33,7 @@ RUN npm ci
 
 COPY . .
 RUN npm run build
-RUN python3 -c "import pyclipper, paddleocr; print('from /app OK')" \
-  && (cd /app/backend && python3 -c "import pyclipper, paddleocr; print('from /app/backend OK')" || true) \
-  && printf '{"id":1,"type":"ping"}\n' | python3 -u backend/ocr_worker.py
+RUN cd /app/backend && printf '{"id":1,"type":"ping"}\n' | python3 -u ocr_worker.py
 
 RUN mkdir -p /app/data/uploads/tombstones /app/backups
 
