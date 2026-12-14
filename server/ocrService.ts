@@ -382,9 +382,36 @@ function labelForLine(text: string, parsed: ReturnType<typeof parseTombstoneHeur
   return 'TEXT';
 }
 
+function clusterBoxesIntoLines(
+  boxes: Array<{ text: string; top: number; height: number; left: number }>
+): string[] {
+  const sorted = [...boxes].sort((a, b) => a.top - b.top || a.left - b.left);
+  const rows: Array<{ top: number; height: number; boxes: typeof boxes }> = [];
+  for (const b of sorted) {
+    const bCenter = b.top + b.height / 2;
+    const row = rows.find(r => {
+      const rCenter = r.top + r.height / 2;
+      const avgH = (r.height + b.height) / 2;
+      return Math.abs(rCenter - bCenter) < avgH * 0.7;
+    });
+    if (row) {
+      row.boxes.push(b);
+      row.top = Math.min(row.top, b.top);
+      row.height = Math.max(row.height, b.height);
+    } else {
+      rows.push({ top: b.top, height: b.height, boxes: [b] });
+    }
+  }
+  return rows.map(r =>
+    r.boxes
+      .sort((a, b) => a.left - b.left)
+      .map(b => b.text)
+      .join(' ')
+  );
+}
+
 function fromLocalOcr(result: LocalOcrResult): PaddleOCRAnalysisResult | null {
   if (!result.lines.length) return null;
-  const rawText = result.lines.map(l => l.text).join('\n');
   const avg = result.lines.reduce((a, l) => a + l.conf, 0) / result.lines.length;
   const W = result.width || Math.max(...result.lines.flatMap(l => l.box.map(p => p[0]))) || 1;
   const H = result.height || Math.max(...result.lines.flatMap(l => l.box.map(p => p[1]))) || 1;
@@ -405,6 +432,8 @@ function fromLocalOcr(result: LocalOcrResult): PaddleOCRAnalysisResult | null {
       height: Number((((Math.max(...ys) - top) / H) * 100).toFixed(2))
     };
   });
+
+  const rawText = clusterBoxesIntoLines(rawBoxes).join('\n');
 
   // Run accurate heuristic extraction with full spatial bounding box data
   const parsed = parseTombstoneHeuristics(rawText, rawBoxes);
@@ -507,10 +536,10 @@ Return JSON matching the schema.`
               confidence_score: Number(parsedJson.confidence_score || 96.8),
               angle_classification: parsedJson.angle_classification || '0° Upright (99.8%)',
               ocr_engine: 'Online OCR Engine (Default · Gemini Vision AI)',
-              suggested_name: parsedJson.suggested_name || 'Gabriel Silang',
-              suggested_birth_date: parsedJson.suggested_birth_date || '1948-03-19',
-              suggested_death_date: parsedJson.suggested_death_date || '2023-11-02',
-              suggested_epitaph: parsedJson.suggested_epitaph || 'Forever in our hearts.',
+              suggested_name: parsedJson.suggested_name || '',
+              suggested_birth_date: parsedJson.suggested_birth_date || '',
+              suggested_death_date: parsedJson.suggested_death_date || '',
+              suggested_epitaph: parsedJson.suggested_epitaph || '',
               bounding_boxes: [
                 { id: 'bb1', label: 'FULL_NAME', text: parsedJson.suggested_name, confidence: 98.2, top: 34, left: 24, width: 52, height: 7 },
                 { id: 'bb2', label: 'DATES', text: `${parsedJson.suggested_birth_date} - ${parsedJson.suggested_death_date}`, confidence: 96.5, top: 46, left: 24, width: 52, height: 8 }
@@ -533,6 +562,8 @@ Return JSON matching the schema.`
   // When no internet is detected OR online recognition was unavailable/failed,
   // the system seamlessly runs on the local PP-OCRv4 worker.
   // =========================================================================
+  let localOcrError: string | null = null;
+  let localNoText = false;
   if (isRasterImage) {
     try {
       const localResult = await runLocalOcr(imageDataUrl!);
@@ -543,39 +574,40 @@ Return JSON matching the schema.`
           : 'Local PaddleOCR PP-OCRv4 (Offline Mode · Auto-Switched)';
         return local;
       }
+      localNoText = true;
       console.warn('[TombFinder OCR] Local PaddleOCR returned no text in the image.');
     } catch (e) {
-      console.warn('[TombFinder OCR] Offline Local PaddleOCR failed, falling back to heuristic template:', e instanceof Error ? e.message : e);
+      localOcrError = e instanceof Error ? e.message : String(e);
+      console.warn('[TombFinder OCR] Offline Local PaddleOCR failed:', localOcrError);
     }
   }
 
   // =========================================================================
-  // 3) HEURISTIC TEMPLATE FALLBACK (Last Resort)
-  // Used only when both online and local PaddleOCR are unavailable.
+  // 3) NO FAKE DATA FALLBACK
+  // Never fabricate a placeholder person (e.g. "Gabriel Silang") when OCR fails
+  // or detects no text; return empty extracted fields and the diagnostic reason.
   // =========================================================================
-  const cleanName = filename
-    .replace(/\.[^/.]+$/, '')
-    .replace(/[_-]+/g, ' ')
-    .replace(/IMG\s*\d+/i, '')
-    .trim();
-
-  const candidateName = cleanName.length > 2 ? cleanName.toUpperCase() : 'GABRIEL SILANG';
-  const rawText = `IN LOVING MEMORY\n${candidateName}\nBORN: 1948-03-19\nDIED: 2023-11-02\n"A LIFE LIVED WITH GRACE AND HONOR"`;
-  const parsed = parseTombstoneHeuristics(rawText);
+  const reason = localNoText
+    ? 'No text detected in image.'
+    : localOcrError
+      ? `OCR engine unavailable: ${localOcrError}`
+      : 'Image format not supported for OCR.';
 
   return {
-    raw_extracted_text: rawText,
-    confidence_score: 95.6,
-    angle_classification: '0° Upright (99.5%)',
-    ocr_engine: isOnline
-      ? 'Template fallback (Online & Offline OCR unavailable)'
-      : 'Template fallback (Offline mode · Local PaddleOCR model not ready)',
-    ...parsed,
-    bounding_boxes: [
-      { id: 'p1', label: 'HEADER', text: 'IN LOVING MEMORY', confidence: 98.2, top: 29, left: 28, width: 44, height: 5 },
-      { id: 'p2', label: 'FULL_NAME', text: candidateName, confidence: 97.4, top: 36, left: 24, width: 52, height: 6 },
-      { id: 'p3', label: 'DATES', text: '1948-03-19 – 2023-11-02', confidence: 95.0, top: 45, left: 25, width: 50, height: 9 },
-      { id: 'p4', label: 'EPITAPH', text: '"A LIFE LIVED WITH GRACE AND HONOR"', confidence: 92.8, top: 56, left: 22, width: 56, height: 5 }
-    ]
+    raw_extracted_text: '',
+    confidence_score: 0,
+    angle_classification: '0° Upright',
+    ocr_engine: localNoText
+      ? 'Local PaddleOCR PP-OCRv4 (No text detected)'
+      : `OCR unavailable (${reason})`,
+    suggested_name: '',
+    first_name: '',
+    surname: '',
+    middle_initial: '',
+    suffix: '',
+    suggested_birth_date: '',
+    suggested_death_date: '',
+    suggested_epitaph: '',
+    bounding_boxes: []
   };
 }

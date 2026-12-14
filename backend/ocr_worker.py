@@ -68,10 +68,14 @@ def build_engine():
     rec_dir = get_short_path(os.path.abspath(os.path.join(MODELS_DIR, "rec")))
     cls_dir = get_short_path(os.path.abspath(os.path.join(MODELS_DIR, "cls")))
 
+    has_local_det = os.path.exists(os.path.join(det_dir, "inference.pdmodel"))
+    has_local_rec = os.path.exists(os.path.join(rec_dir, "inference.pdmodel"))
+    has_local_cls = os.path.exists(os.path.join(cls_dir, "inference.pdmodel"))
+
     tier = get_model_tier()
     # PP-OCRv4 server recognition uses the comprehensive multilingual/ch dictionary
     # which contains all uppercase/lowercase English letters, numbers, and symbols.
-    lang = "ch" if tier == "server" else "en"
+    lang = "ch" if (tier == "server" and has_local_rec) else "en"
 
     use_gpu = os.getenv("TOMBFINDER_OCR_GPU", "false").lower() in ("1", "true", "yes")
 
@@ -81,9 +85,9 @@ def build_engine():
         ocr_version="PP-OCRv4",
         show_log=False,
         use_gpu=use_gpu,
-        det_model_dir=det_dir,
-        rec_model_dir=rec_dir,
-        cls_model_dir=cls_dir if os.path.exists(cls_dir) else None,
+        det_model_dir=det_dir if has_local_det else None,
+        rec_model_dir=rec_dir if has_local_rec else None,
+        cls_model_dir=cls_dir if has_local_cls else None,
     )
 
 
