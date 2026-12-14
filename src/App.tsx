@@ -1549,7 +1549,14 @@ export default function App() {
           );
           return;
         }
-        const newTask: OCRTask = await res.json();
+        const payload: any = await res.json();
+        if (payload?.duplicate && payload?.existing_task) {
+          await fetchAllData();
+          setSelectedOcrId(payload.existing_task.id);
+          showNotice(payload.message || 'This tombstone image is already uploaded.', 'info');
+          return;
+        }
+        const newTask: OCRTask = payload;
         await fetchAllData();
         broadcastActivityMutation('OCR_MUTATED', 'create', newTask.id, 'Uploaded new OCR scan');
         setSelectedOcrId(newTask.id);
