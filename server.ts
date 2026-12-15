@@ -168,9 +168,15 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.join(process.cwd(), 'dist');
-    app.use(express.static(distPath));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distPath, 'index.html'));
+    app.use(express.static(distPath, { index: false }));
+    app.get('*', (req, res) => {
+      const indexPath = path.join(distPath, 'index.html');
+      const baseUrl = resolvePublicBaseUrl(req);
+      let html = fs.readFileSync(indexPath, 'utf-8');
+      html = html
+        .replace('<meta property="og:url" content="/" />', `<meta property="og:url" content="${baseUrl}/" />`)
+        .replace(/content="\/og-image\.jpg"/g, `content="${baseUrl}/og-image.jpg"`);
+      res.type('html').send(html);
     });
   }
 
