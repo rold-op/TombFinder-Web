@@ -5166,13 +5166,7 @@ export default function App() {
                     }}
                     className="px-4 py-2.5 rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-medium text-xs flex items-center gap-2 shadow-xs transition-colors cursor-pointer"
                   >
-                    <Plus
-                      className="w-4 h-4 text-white stroke-white shrink-0"
-                      data-icon="white"
-                      data-preserve-color="true"
-                      style={{ color: '#ffffff', stroke: '#ffffff', opacity: 1 }}
-                    />
-                    <span>Create cemetery</span>
+                    <span>Map Cemetery</span>
                   </button>
 
                   <span className="text-xs text-[#586c85] dark:text-[#8b9bb4]">
@@ -5185,7 +5179,7 @@ export default function App() {
               <div className="rounded-2xl bg-white dark:bg-[#151b26] border border-[#cbd8ea] dark:border-[#232c3d] divide-y divide-[#dde7f4] dark:divide-[#222b3b] overflow-hidden">
                 {cemeteries.length === 0 ? (
                   <div className="p-8 text-center text-xs text-[#586c85] dark:text-[#8b9bb4]">
-                    No cemeteries created yet. Click <strong>Create cemetery</strong> above to add your first cemetery.
+                    No cemeteries created yet. Click <strong>Map Cemetery</strong> above to add your first cemetery.
                   </div>
                 ) : (
                   cemeteries.map(cem => {
